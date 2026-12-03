@@ -73,11 +73,14 @@ function Index() {
           <SoftWaves />
           <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 pb-12 pt-10 md:grid-cols-[1.2fr_1fr] md:gap-10 md:py-24">
             <RevealList as="div" onMount>
-              <RevealItem
-                as="div"
-                className="mb-4 text-xs font-medium uppercase tracking-[0.3em] text-muted-foreground md:mb-5"
-              >
-                {hero.eyebrow}
+              <RevealItem as="div" className="mb-4 flex items-center gap-3 md:mb-6">
+                <span
+                  aria-hidden="true"
+                  className="h-[3px] w-8 shrink-0 rounded-full bg-accent md:w-10"
+                />
+                <p className="text-base font-bold uppercase tracking-[0.18em] text-primary sm:text-lg md:text-xl">
+                  {hero.eyebrow.brand} <span className="text-accent">{hero.eyebrow.highlight}</span>
+                </p>
               </RevealItem>
               <RevealItem as="div">
                 <h1

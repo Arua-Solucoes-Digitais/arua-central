@@ -66,7 +66,8 @@ export const values = {
 };
 
 export const hero = {
-  eyebrow: "Aruá Soluções Digitais",
+  // Marca em destaque acima do título: "Aruá" + o que a empresa entrega.
+  eyebrow: { brand: "Aruá", highlight: "Soluções Digitais" },
   title: "Seu negócio fácil de encontrar e fácil de comprar.",
   subtitle:
     "Sites, catálogos com pedido pelo WhatsApp e redes sociais para o comércio local. Você fala direto com quem desenvolve.",
