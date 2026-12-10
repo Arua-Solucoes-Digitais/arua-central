@@ -7,7 +7,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   // public/demos: sites estáticos de clientes, copiados como estão (ver docs/demos/).
-  { ignores: ["dist", ".output", ".vinxi", "public/demos"] },
+  { ignores: ["dist", ".output", ".vinxi", "public/demos", "public/farma", "public/farma-demo"] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],

@@ -7,3 +7,5 @@ package-lock.json
 bun.lock
 routeTree.gen.ts
 public/demos
+public/farma
+public/farma-demo

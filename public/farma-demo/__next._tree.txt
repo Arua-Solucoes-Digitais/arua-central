@@ -1,0 +1,4 @@
+:HL["/farma-demo/_next/static/chunks/16xc-_ls19cyl.css","style"]
+:HC["/",""]
+1:[["children",{"s":"__PAGE__","h":160}]]
+0:{"b":"OuzSjk6GdvmP0iKrZ3seZ","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
