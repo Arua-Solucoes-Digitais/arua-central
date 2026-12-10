@@ -39,6 +39,12 @@ arquivos do Worker `arua-central`. Não há servidor nem banco: o contato abre o
   (`VITE_ARUA_PUBLIC_SITE=1`); cabeçalhos de segurança em `deploy/cloudflare/_headers`.
 - Voltar a uma versão anterior: `npx wrangler@4.110.0 rollback`.
 
+### Aruá Farma (`/farma` e `/farma-demo`)
+
+As pastas `public/farma` (busca de medicamentos e estoque com Supabase) e `public/farma-demo`
+(demonstração com unidade fictícia) são **arquivos compilados** do repositório `aruafarma`. Não editar
+aqui: gerar de novo lá (ver `docs/DEPLOYMENT.md` daquele projeto) e copiar.
+
 ## 1. Demonstração estática (GitHub Pages)
 
 `npm run build:demo` gera páginas HTML pré-renderizadas em `dist/client/`:

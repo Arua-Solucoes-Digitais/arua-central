@@ -1,0 +1,26 @@
+1:"$Sreact.fragment"
+2:"/farma-demo/_next/static/chunks/3kd0gwfm-w7nu.js"
+3:I[39756,["$2"],"default"]
+4:I[37457,["$2"],"default"]
+8:"/farma-demo/_next/static/chunks/1upmfdl5prjqk.js"
+9:"/farma-demo/_next/static/chunks/0q-izbdf4-mrk.js"
+a:"/farma-demo/_next/static/chunks/1s3s1m8hltwjb.js"
+b:I[48422,["$2","$8","$9","$a"],"AppShell"]
+c:I[97367,["$2"],"OutletBoundary"]
+d:"$Sreact.suspense"
+10:"ViewportBoundary"
+11:I[97367,["$2"],"$10"]
+12:"MetadataBoundary"
+13:I[97367,["$2"],"$12"]
+14:I[27201,["$2"],"IconMark"]
+:HL["/farma-demo/_next/static/chunks/16xc-_ls19cyl.css","style"]
+6:X
+7:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$1","c",{"children":[["$","$Lb",null,{}],[["$","script","script-0",{"src":"/farma-demo/_next/static/chunks/1upmfdl5prjqk.js","async":true}],["$","script","script-1",{"src":"/farma-demo/_next/static/chunks/0q-izbdf4-mrk.js","async":true}],["$","script","script-2",{"src":"/farma-demo/_next/static/chunks/1s3s1m8hltwjb.js","async":true}]],["$","$Lc",null,{"children":["$","$d",null,{"name":"Next.MetadataOutlet","children":"$@e"}]}]]}],"p":"$@f","v":null,"s":"$6"}}]]
+0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/farma-demo/_next/static/chunks/16xc-_ls19cyl.css","precedence":"next"}],["$","script","script-0",{"src":"/farma-demo/_next/static/chunks/3kd0gwfm-w7nu.js","async":true}]],["$","html",null,{"lang":"pt-BR","children":["$","body",null,{"children":["$","$L3",null,{"parallelRouterKey":"children","template":["$","$L4",null,{}],"notFound":[[["$","title",null,{"children":"404: This page could not be found."}],["$","div",null,{"style":{"fontFamily":"system-ui,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif,\"Apple Color Emoji\",\"Segoe UI Emoji\"","height":"100vh","textAlign":"center","display":"flex","flexDirection":"column","alignItems":"center","justifyContent":"center"},"children":["$","div",null,{"children":[["$","style",null,{"dangerouslySetInnerHTML":{"__html":"body{color:#000;background:#fff;margin:0}.next-error-h1{border-right:1px solid rgba(0,0,0,.3)}@media (prefers-color-scheme:dark){body{color:#fff;background:#000}.next-error-h1{border-right:1px solid rgba(255,255,255,.3)}}"}}],["$","h1",null,{"className":"next-error-h1","style":{"display":"inline-block","margin":"0 20px 0 0","padding":"0 23px 0 0","fontSize":24,"fontWeight":500,"verticalAlign":"top","lineHeight":"49px"},"children":404}],["$","div",null,{"style":{"display":"inline-block"},"children":["$","h2",null,{"style":{"fontSize":14,"fontWeight":400,"lineHeight":"49px","margin":0},"children":"This page could not be found."}]}]]}]}]],[]]}]}]}]]}],"p":"$@5","v":null,"s":"$6"},"c":"$Q7"},"h":{"r":["$","$1","h",{"children":[null,["$","$L11",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","meta","2",{"name":"theme-color","content":"#17362e"}]]}],["$","$L13",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$d",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Aruá Farma"}],["$","meta","1",{"name":"description","content":"Gestão farmacêutica hospitalar — Aruá Soluções Digitais — aruasolucoes.com.br"}],["$","link","2",{"rel":"manifest","href":"/farma-demo/manifest.webmanifest"}],["$","meta","3",{"name":"robots","content":"noindex, nofollow"}],["$","link","4",{"rel":"icon","href":"/farma-demo/icon.svg?icon.2e3pqw06f3xnq.svg","sizes":"any","type":"image/svg+xml"}],["$","$L14","5",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@15","v":null,"s":"$6"}},"u":"$@16","b":"OuzSjk6GdvmP0iKrZ3seZ"}
+e:null
+6:300
+16:true
+6:C
+5:"$undefined"
+15:"$undefined"
+f:"$undefined"
