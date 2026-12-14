@@ -11,6 +11,7 @@ import { BaseProjectsEditor } from "@/components/admin/BaseProjectsEditor";
 import { PropertiesEditor } from "@/components/admin/PropertiesEditor";
 import { DeploymentsEditor } from "@/components/admin/DeploymentsEditor";
 import { TestimonialsEditor } from "@/components/admin/TestimonialsEditor";
+import { OperationsPanel } from "@/components/admin/operations/OperationsPanel";
 import { contact } from "@/content/site";
 import { IS_STATIC_DEMO } from "@/lib/demo-mode";
 
@@ -193,12 +194,16 @@ function Dashboard({ onExpired }: { onExpired: () => void }) {
       <EnvironmentNotice />
       <Tabs defaultValue="projetos">
         <TabsList className="h-auto flex-wrap justify-start">
+          <TabsTrigger value="operacao">Operação</TabsTrigger>
           <TabsTrigger value="projetos">Projetos</TabsTrigger>
           <TabsTrigger value="sistemas">Sistemas no ar</TabsTrigger>
           <TabsTrigger value="depoimentos">Depoimentos</TabsTrigger>
           <TabsTrigger value="hospedagens">Hospedagens</TabsTrigger>
           <TabsTrigger value="contatos">Visitas e mensagens</TabsTrigger>
         </TabsList>
+        <TabsContent value="operacao" className="mt-6">
+          <OperationsPanel />
+        </TabsContent>
         <TabsContent value="projetos" className="mt-6">
           <BaseProjectsEditor />
         </TabsContent>
