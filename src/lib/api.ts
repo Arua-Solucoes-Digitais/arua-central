@@ -6,6 +6,7 @@ import { z } from "zod";
 import * as auth from "@/server/auth";
 import * as deployments from "@/server/deployments";
 import * as hospedagens from "@/server/hospedagens";
+import * as leads from "@/server/leads";
 import * as media from "@/server/media";
 import { allowRequest } from "@/server/rate-limit";
 import { clientAddress, isHttpsRequest, SESSION_COOKIE as COOKIE } from "@/server/request";
@@ -16,11 +17,16 @@ import {
   contactSchema,
   deploymentSchema,
   idSchema,
+  leadActivitySchema,
+  leadSchema,
+  leadSearchSchema,
   loginSchema,
   mediaUpdateSchema,
   propertySchema,
   reservationSchema,
+  placeLeadSchema,
   reservationStatusSchema,
+  scriptStepSchema,
   staySchema,
   testimonialSchema,
 } from "./schemas";
@@ -265,3 +271,62 @@ export const saveTestimonial = createServerFn({ method: "POST" })
 export const deleteTestimonial = createServerFn({ method: "POST" })
   .validator(idInput)
   .handler(({ data }) => store.deleteTestimonial(requireAdmin().id, data.id));
+
+// Operação comercial: busca de leads no Maps, follow-up e roteiro
+export const searchLeads = createServerFn({ method: "POST" })
+  .validator((data: unknown) => leadSearchSchema.parse(data))
+  .handler(({ data }) => {
+    const user = requireAdmin();
+    // Cada busca é cobrada pelo Google: o limite evita uma conta alta por engano.
+    if (!allowRequest(`lead-search:${user.id}`, 30, 10 * 60 * 1000)) {
+      return {
+        ok: false as const,
+        message: "Muitas buscas em pouco tempo. Aguarde alguns minutos.",
+      };
+    }
+    return leads.searchPlaces(data);
+  });
+
+export const listLeads = createServerFn({ method: "GET" }).handler(() => {
+  requireAdmin();
+  return leads.listLeads();
+});
+
+export const getLead = createServerFn({ method: "GET" })
+  .validator(idInput)
+  .handler(({ data }) => {
+    requireAdmin();
+    return leads.getLead(data.id);
+  });
+
+export const addLeadFromPlace = createServerFn({ method: "POST" })
+  .validator((data: unknown) => placeLeadSchema.parse(data))
+  .handler(({ data }) => leads.addLeadFromPlace(requireAdmin().id, data));
+
+export const saveLead = createServerFn({ method: "POST" })
+  .validator((data: unknown) => leadSchema.extend({ id: idSchema.nullable() }).parse(data))
+  .handler(({ data: { id, ...input } }) => {
+    const user = requireAdmin();
+    return id ? leads.updateLead(user.id, id, input) : leads.createLead(user.id, input);
+  });
+
+export const addLeadActivity = createServerFn({ method: "POST" })
+  .validator((data: unknown) => leadActivitySchema.parse(data))
+  .handler(({ data }) => leads.addActivity(requireAdmin().id, data));
+
+export const deleteLead = createServerFn({ method: "POST" })
+  .validator(idInput)
+  .handler(({ data }) => leads.deleteLead(requireAdmin().id, data.id));
+
+export const listSalesScript = createServerFn({ method: "GET" }).handler(() => {
+  requireAdmin();
+  return leads.listScript();
+});
+
+export const saveScriptStep = createServerFn({ method: "POST" })
+  .validator((data: unknown) => scriptStepSchema.extend({ id: idSchema.nullable() }).parse(data))
+  .handler(({ data: { id, ...input } }) => leads.saveScriptStep(requireAdmin().id, id, input));
+
+export const deleteScriptStep = createServerFn({ method: "POST" })
+  .validator(idInput)
+  .handler(({ data }) => leads.deleteScriptStep(requireAdmin().id, data.id));
