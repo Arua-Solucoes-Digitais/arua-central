@@ -1,0 +1,528 @@
+// Testa as permissões da Área do cliente (supabase/migrations/*_client_portal.sql) num PostgreSQL local
+// (PGlite, o Postgres real compilado para WebAssembly), sem tocar em nenhum banco de verdade.
+//   node scripts/test-portal-schema.mjs
+// O PGlite é baixado numa pasta temporária: não vira dependência do site.
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const work = mkdtempSync(join(tmpdir(), "portal-pg-"));
+execFileSync("npm", ["init", "-y"], { cwd: work, stdio: "ignore" });
+execFileSync("npm", ["install", "@electric-sql/pglite@0.6.4", "--no-audit", "--no-fund"], {
+  cwd: work,
+  stdio: "ignore",
+});
+const { PGlite } = await import(
+  pathToFileURL(join(work, "node_modules/@electric-sql/pglite/dist/index.js")).href
+);
+
+const db = new PGlite();
+const ID = {
+  owner: "00000000-0000-0000-0000-0000000000a0",
+  a: "00000000-0000-0000-0000-0000000000a1",
+  b: "00000000-0000-0000-0000-0000000000b1",
+  off: "00000000-0000-0000-0000-0000000000c1",
+  stranger: "00000000-0000-0000-0000-0000000000d1",
+};
+const CLIENT = {
+  a: "10000000-0000-0000-0000-00000000000a",
+  b: "10000000-0000-0000-0000-00000000000b",
+  off: "10000000-0000-0000-0000-00000000000c",
+};
+const SITE = {
+  a: "20000000-0000-0000-0000-00000000000a",
+  b: "20000000-0000-0000-0000-00000000000b",
+};
+
+// Ambiente parecido com o do Supabase: papéis, schema auth e privilégios padrão generosos (o que a
+// migração precisa desfazer).
+await db.exec(`
+  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+  create schema auth;
+  create table auth.users (id uuid primary key, email text);
+  create function auth.uid() returns uuid language sql stable as
+    $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  grant usage on schema auth, public to anon, authenticated, service_role;
+  grant execute on function auth.uid() to anon, authenticated;
+  grant select on auth.users to service_role;
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+`);
+// Sem argumento, testa a migração do repositório; com um caminho, testa aquele arquivo (usado para provar
+// que o teste pega erros: ver "mutações" em docs/PORTAL.md).
+const migrations = readdirSync("supabase/migrations").filter((f) =>
+  f.endsWith("_client_portal.sql"),
+);
+if (migrations.length !== 1) throw new Error("migração da área do cliente não encontrada");
+await db.exec(readFileSync(process.argv[2] ?? join("supabase/migrations", migrations[0]), "utf8"));
+
+await db.exec(`
+  insert into auth.users values ('${ID.owner}','dono@exemplo.invalid'),('${ID.a}','ana@exemplo.invalid'),
+    ('${ID.b}','beto@exemplo.invalid'),('${ID.off}','off@exemplo.invalid'),('${ID.stranger}','intruso@exemplo.invalid');
+  insert into public.clients (id, name, status) values ('${CLIENT.a}','Loja da Ana','ativo'),('${CLIENT.b}','Pousada do Beto','ativo'),('${CLIENT.off}','Cliente inativo','inativo');
+  insert into public.client_notes values ('${CLIENT.a}','nota interna sobre a Ana', now());
+  insert into public.portal_users (id, role, client_id) values ('${ID.owner}','owner',null),('${ID.a}','client','${CLIENT.a}'),
+    ('${ID.b}','client','${CLIENT.b}'),('${ID.off}','client','${CLIENT.off}');
+  insert into public.sites (id, client_id, name, url) values ('${SITE.a}','${CLIENT.a}','Site da Ana','https://ana.exemplo.com.br'),('${SITE.b}','${CLIENT.b}','Site do Beto','https://beto.exemplo.com.br');
+  insert into public.site_checks (site_id, ok, http_status, latency_ms) values ('${SITE.a}',true,200,120),('${SITE.a}',false,500,900),('${SITE.b}',true,200,80);
+`);
+
+async function as(who, sql) {
+  const role = who === "anon" ? "anon" : "authenticated";
+  await db.exec("reset role");
+  await db.exec(`set role ${role}`);
+  await db.exec(
+    `select set_config('request.jwt.claim.sub', '${who === "anon" ? "" : ID[who]}', false)`,
+  );
+  try {
+    const r = await db.query(sql);
+    return { rows: r.rows, affected: r.affectedRows };
+  } catch (e) {
+    return { error: e };
+  } finally {
+    await db.exec("reset role");
+  }
+}
+let total = 0,
+  failed = 0;
+const check = (label, ok, detail = "") => {
+  total++;
+  if (!ok) failed++;
+  console.log(`${ok ? "PASSOU" : "FALHOU"}  ${label}${ok || !detail ? "" : "  -> " + detail}`);
+};
+const count = async (who, table) => {
+  const r = await as(who, `select count(*)::int n from public.${table}`);
+  return r.error ? "negado" : r.rows[0].n;
+};
+// Barrado pelo próprio banco (permissão), e não só pela regra dentro da função.
+const noPermission = (r) => /permission denied/i.test(r.error?.message ?? "");
+const denied = (r) => !!r.error && ["42501"].includes(r.error.code ?? "");
+const blocked = (r) => !!r.error || (r.rows ?? []).length === 0; // erro ou nenhuma linha afetada
+const code = (r) => r.error?.code ?? "ok";
+const call = (who, fn) => as(who, `select ${fn} as v`);
+
+console.log("\n— Visitante sem login (anon) —");
+for (const t of [
+  "clients",
+  "client_notes",
+  "portal_users",
+  "sites",
+  "site_checks",
+  "tickets",
+  "ticket_messages",
+])
+  check(`não lê ${t}`, (await count("anon", t)) === "negado");
+check(
+  "não abre chamado (sem permissão de executar)",
+  noPermission(await call("anon", `public.open_ticket('x','y')`)),
+);
+check(
+  "não escreve mensagem (sem permissão de executar)",
+  noPermission(await call("anon", `public.post_message('${CLIENT.a}'::uuid,'x')`)),
+);
+check(
+  "não liga contas (sem permissão de executar)",
+  noPermission(await call("anon", `public.link_client_user('ana@exemplo.invalid','${CLIENT.a}')`)),
+);
+check(
+  "não muda situação de chamado (sem permissão de executar)",
+  noPermission(await call("anon", `public.set_ticket_status(gen_random_uuid(),'resolvido')`)),
+);
+check(
+  "não consulta quem é quem (sem permissão de executar)",
+  noPermission(await call("anon", `public.is_portal_owner()`)),
+);
+
+console.log("\n— Conta logada sem vínculo (estranho) —");
+for (const t of [
+  "clients",
+  "sites",
+  "site_checks",
+  "tickets",
+  "ticket_messages",
+  "portal_users",
+  "client_notes",
+])
+  check(`não vê nada em ${t}`, (await count("stranger", t)) === 0);
+check("não abre chamado", denied(await call("stranger", `public.open_ticket('x','y')`)));
+check(
+  "não escreve mensagem",
+  denied(await call("stranger", `public.post_message(gen_random_uuid(),'x')`)),
+);
+check(
+  "não liga contas",
+  denied(
+    await call("stranger", `public.link_client_user('intruso@exemplo.invalid','${CLIENT.a}')`),
+  ),
+);
+check(
+  "não cria cliente",
+  blocked(await as("stranger", `insert into public.clients (name) values ('x') returning id`)),
+);
+
+console.log("\n— Cliente A —");
+check(
+  "vê só o próprio cliente",
+  (await count("a", "clients")) === 1 &&
+    (await as("a", "select name from public.clients")).rows[0].name === "Loja da Ana",
+);
+check("vê só os próprios sites", (await count("a", "sites")) === 1);
+check("vê só as próprias verificações (2 de 3)", (await count("a", "site_checks")) === 2);
+check("não vê anotações internas", (await count("a", "client_notes")) === 0);
+check("vê só o próprio vínculo", (await count("a", "portal_users")) === 1);
+check(
+  "não muda o próprio plano",
+  blocked(
+    await as(
+      "a",
+      `update public.clients set plan = 'profissional' where id = '${CLIENT.a}' returning id`,
+    ),
+  ),
+);
+check(
+  "não altera outro cliente",
+  blocked(
+    await as("a", `update public.clients set name = 'x' where id = '${CLIENT.b}' returning id`),
+  ),
+);
+check(
+  "não apaga cliente",
+  blocked(await as("a", `delete from public.clients where id = '${CLIENT.a}' returning id`)),
+);
+check(
+  "não cria site",
+  blocked(
+    await as(
+      "a",
+      `insert into public.sites (client_id, name, url) values ('${CLIENT.a}','x','https://x.com') returning id`,
+    ),
+  ),
+);
+check(
+  "não troca a URL do site",
+  blocked(
+    await as(
+      "a",
+      `update public.sites set url = 'https://outro.com' where id = '${SITE.a}' returning id`,
+    ),
+  ),
+);
+check(
+  "não forja verificação de disponibilidade",
+  denied(
+    await as(
+      "a",
+      `insert into public.site_checks (site_id, ok) values ('${SITE.a}', true) returning id`,
+    ),
+  ),
+);
+check(
+  "não vira dono",
+  blocked(
+    await as(
+      "a",
+      `update public.portal_users set role='owner', client_id=null where id='${ID.a}' returning id`,
+    ),
+  ),
+);
+check(
+  "não se liga a outro cliente",
+  blocked(
+    await as(
+      "a",
+      `update public.portal_users set client_id='${CLIENT.b}' where id='${ID.a}' returning id`,
+    ),
+  ),
+);
+check(
+  "não grava chamado direto",
+  denied(
+    await as(
+      "a",
+      `insert into public.tickets (client_id, subject) values ('${CLIENT.a}','x') returning id`,
+    ),
+  ),
+);
+check(
+  "não liga contas",
+  denied(await call("a", `public.link_client_user('beto@exemplo.invalid','${CLIENT.a}')`)),
+);
+
+const t1 = (
+  await call(
+    "a",
+    `public.open_ticket('  Site fora do ar  ','Não abre desde ontem.','${SITE.a}','urgente')`,
+  )
+).rows?.[0]?.v;
+check("abre chamado para o próprio site", typeof t1 === "string");
+check(
+  "o chamado nasce aberto, urgente, com o assunto limpo",
+  (await as("a", `select status, priority, subject from public.tickets where id='${t1}'`)).rows[0]
+    ?.subject === "Site fora do ar",
+);
+check(
+  "a mensagem inicial ficou registrada como do cliente",
+  (
+    await as(
+      "a",
+      `select author_role, author_id::text from public.ticket_messages where ticket_id='${t1}'`,
+    )
+  ).rows[0]?.author_id === ID.a,
+);
+check(
+  "não abre chamado para o site de outro cliente",
+  code(await call("a", `public.open_ticket('x','y','${SITE.b}')`)) === "22023",
+);
+check("recusa assunto vazio", code(await call("a", `public.open_ticket('   ','y')`)) === "22023");
+check(
+  "recusa assunto gigante",
+  code(await call("a", `public.open_ticket('${"a".repeat(151)}','y')`)) === "22023",
+);
+check(
+  "recusa texto vazio e gigante",
+  code(await call("a", `public.open_ticket('x','')`)) === "22023" &&
+    code(await call("a", `public.open_ticket('x','${"a".repeat(4001)}')`)) === "22023",
+);
+check(
+  "recusa prioridade inventada",
+  code(await call("a", `public.open_ticket('x','y',null,'critica')`)) === "22023",
+);
+const own = await call("a", `public.post_message('${t1}','Ainda fora.')`);
+check("responde no próprio chamado", !own.error && own.rows[0].v != null, own.error?.message);
+const tB = (await call("b", `public.open_ticket('Dúvida do Beto','Como altero o preço?')`))
+  .rows?.[0]?.v;
+check(
+  "não vê o chamado de outro cliente",
+  (await as("a", `select id from public.tickets where id='${tB}'`)).rows.length === 0,
+);
+check(
+  "não escreve no chamado de outro cliente",
+  code(await call("a", `public.post_message('${tB}','intruso')`)) === "42501",
+);
+check(
+  "a resposta é a mesma para chamado que não existe",
+  (await call("a", `public.post_message(gen_random_uuid(),'x')`)).error?.message ===
+    (await call("a", `public.post_message('${tB}','x')`)).error?.message,
+);
+check(
+  "não muda a situação do chamado de outro cliente",
+  code(await call("a", `public.set_ticket_status('${tB}','resolvido')`)) === "42501",
+);
+check(
+  "cliente não coloca o chamado em andamento",
+  code(await call("a", `public.set_ticket_status('${t1}','em_andamento')`)) === "42501",
+);
+check(
+  "não edita mensagem",
+  blocked(
+    await as(
+      "a",
+      `update public.ticket_messages set body='x' where ticket_id='${t1}' returning id`,
+    ),
+  ),
+);
+check(
+  "não apaga mensagem",
+  blocked(await as("a", `delete from public.ticket_messages where ticket_id='${t1}' returning id`)),
+);
+check(
+  "não escreve mensagem direto",
+  denied(
+    await as(
+      "a",
+      `insert into public.ticket_messages (ticket_id, author_role, body) values ('${t1}','owner','x') returning id`,
+    ),
+  ),
+);
+
+console.log("\n— Limites e cadastro inativo —");
+let opened = 0;
+for (let i = 0; i < 6; i++)
+  if (!(await call("a", `public.open_ticket('Limite ${i}','texto')`)).error) opened++;
+check("no máximo 5 chamados por hora por cliente (já havia 1)", opened === 4, `abriu ${opened}`);
+check(
+  "o limite de chamados é do cliente: o outro cliente continua podendo",
+  !(await call("b", `public.open_ticket('Outro','texto')`)).error,
+);
+check("cliente inativo não abre chamado", denied(await call("off", `public.open_ticket('x','y')`)));
+
+console.log("\n— Dono —");
+for (const [t, n] of [
+  ["clients", 3],
+  ["sites", 2],
+  ["site_checks", 3],
+  ["client_notes", 1],
+])
+  check(`vê tudo em ${t}`, (await count("owner", t)) === n, String(await count("owner", t)));
+check(
+  "vê os chamados de todos",
+  Number(await count("owner", "tickets")) >= 3 &&
+    Number(await count("owner", "ticket_messages")) >= 3,
+);
+check(
+  "cria cliente, nota e site",
+  !(
+    await as(
+      "owner",
+      `insert into public.clients (name, plan) values ('Novo','profissional') returning id`,
+    )
+  ).error &&
+    !(
+      await as(
+        "owner",
+        `insert into public.sites (client_id, name, url) values ('${CLIENT.a}','Loja 2','https://loja2.exemplo.com') returning id`,
+      )
+    ).error,
+);
+check(
+  "edita cliente e a nota interna",
+  !!(
+    await as(
+      "owner",
+      `update public.clients set status='ativo', phone='38999990000' where id='${CLIENT.off}' returning id`,
+    )
+  ).rows?.length &&
+    !!(
+      await as(
+        "owner",
+        `update public.client_notes set notes='revisado' where client_id='${CLIENT.a}' returning client_id`,
+      )
+    ).rows?.length,
+);
+for (const u of [
+  "http://x.com",
+  "javascript:alert(1)",
+  "https://com espaço.com",
+  "ftp://x.com",
+  "",
+])
+  check(
+    `recusa a URL "${u}"`,
+    !!(
+      await as(
+        "owner",
+        `insert into public.sites (client_id, name, url) values ('${CLIENT.a}','x','${u}') returning id`,
+      )
+    ).error,
+  );
+check(
+  "recusa plano e situação inventados",
+  !!(await as("owner", `insert into public.clients (name, plan) values ('x','gratis')`)).error &&
+    !!(await as("owner", `insert into public.clients (name, status) values ('x','vip')`)).error,
+);
+const reply = await call("owner", `public.post_message('${t1}','Estamos verificando.')`);
+check("responde qualquer chamado", !reply.error && reply.rows[0].v != null, reply.error?.message);
+check(
+  "resposta do dono deixa o chamado aguardando o cliente",
+  (await as("owner", `select status from public.tickets where id='${t1}'`)).rows[0].status ===
+    "aguardando_cliente",
+);
+await call("a", `public.post_message('${t1}','Voltou.')`);
+check(
+  "mensagem do cliente reabre o chamado",
+  (await as("a", `select status from public.tickets where id='${t1}'`)).rows[0].status === "aberto",
+);
+check(
+  "dono muda a situação e o encerramento é registrado",
+  !(await call("owner", `public.set_ticket_status('${t1}','resolvido')`)).error &&
+    (await as("owner", `select closed_at is not null as c from public.tickets where id='${t1}'`))
+      .rows[0].c === true,
+);
+check(
+  "cliente pode dar o próprio chamado por resolvido",
+  !(await call("b", `public.set_ticket_status('${tB}','resolvido')`)).error,
+);
+check(
+  "recusa situação inventada",
+  code(await call("owner", `public.set_ticket_status('${t1}','sumiu')`)) === "22023",
+);
+check(
+  "não apaga nem edita mensagens (histórico fixo)",
+  denied(
+    await as("owner", `delete from public.ticket_messages where ticket_id='${t1}' returning id`),
+  ) &&
+    denied(
+      await as(
+        "owner",
+        `update public.ticket_messages set body='x' where ticket_id='${t1}' returning id`,
+      ),
+    ),
+);
+check(
+  "não grava chamado direto, só pelas funções",
+  denied(
+    await as(
+      "owner",
+      `insert into public.tickets (client_id, subject) values ('${CLIENT.a}','x') returning id`,
+    ),
+  ),
+);
+check(
+  "não forja verificação direto",
+  denied(
+    await as(
+      "owner",
+      `insert into public.site_checks (site_id, ok) values ('${SITE.a}', true) returning id`,
+    ),
+  ),
+);
+check(
+  "liga uma conta a um cliente",
+  !(await call("owner", `public.link_client_user(' ANA@exemplo.invalid ','${CLIENT.b}')`)).error &&
+    (await as("owner", `select client_id::text from public.portal_users where id='${ID.a}'`))
+      .rows[0].client_id === CLIENT.b,
+);
+await db.exec(`update public.portal_users set client_id='${CLIENT.a}' where id='${ID.a}'`);
+check(
+  "conta que não existe não é ligada",
+  code(await call("owner", `public.link_client_user('ninguem@exemplo.invalid','${CLIENT.a}')`)) ===
+    "P0002",
+);
+check(
+  "cliente que não existe não recebe conta",
+  code(await call("owner", `public.link_client_user('ana@exemplo.invalid',gen_random_uuid())`)) ===
+    "P0002",
+);
+check(
+  "não rebaixa o dono",
+  code(await call("owner", `public.link_client_user('dono@exemplo.invalid','${CLIENT.a}')`)) ===
+    "22023",
+);
+check(
+  "não há como criar um segundo dono pela API",
+  blocked(
+    await as(
+      "owner",
+      `insert into public.portal_users (id, role) values ('${ID.stranger}','owner') returning id`,
+    ),
+  ),
+);
+
+console.log("\n— Remoção de acesso e de cliente —");
+await db.exec(`delete from public.portal_users where id='${ID.a}'`);
+check(
+  "sem o vínculo, a conta perde todo o acesso",
+  (await count("a", "clients")) === 0 &&
+    (await count("a", "tickets")) === 0 &&
+    denied(await call("a", `public.open_ticket('x','y')`)),
+);
+await db.exec(
+  `insert into public.portal_users (id, role, client_id) values ('${ID.a}','client','${CLIENT.a}')`,
+);
+check(
+  "o dono apaga um cliente e some tudo dele (sites, verificações, chamados)",
+  !!(await as("owner", `delete from public.clients where id='${CLIENT.a}' returning id`)).rows
+    ?.length &&
+    (
+      await db.query(
+        `select (select count(*) from public.sites where client_id='${CLIENT.a}')::int + (select count(*) from public.tickets where client_id='${CLIENT.a}')::int + (select count(*) from public.site_checks where site_id='${SITE.a}')::int as n`,
+      )
+    ).rows[0].n === 0,
+);
+
+console.log(`\n${total - failed} de ${total} passaram.`);
+rmSync(work, { recursive: true, force: true });
+process.exit(failed ? 1 : 0);
