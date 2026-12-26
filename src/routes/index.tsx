@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { Gem, Handshake, Rocket, ShieldCheck } from "lucide-react";
+import { BadgePercent, Headset, MessageCircle, Zap } from "lucide-react";
 import {
   baseProjects,
   contact,
@@ -10,9 +10,11 @@ import {
   process,
   services,
   testimonials,
+  testimonialTemplates,
   values,
 } from "@/content/site";
 import { fetchShowcase } from "@/lib/api";
+import { IS_PUBLIC_SITE } from "@/lib/demo-mode";
 import { LogoSymbol, SoftWaves, Swoosh } from "@/components/site/Shapes";
 import { SiteFooter, SiteHeader } from "@/components/site/SiteHeader";
 import { ContactForm } from "@/components/site/ContactForm";
@@ -28,7 +30,12 @@ import {
   TestimonialList,
 } from "@/components/site/Sections";
 
-const valueIcons = { shield: ShieldCheck, rocket: Rocket, handshake: Handshake, gem: Gem } as const;
+const valueIcons = {
+  percent: BadgePercent,
+  zap: Zap,
+  whatsapp: MessageCircle,
+  support: Headset,
+} as const;
 
 export const Route = createFileRoute("/")({
   loader: () => fetchShowcase(),
@@ -55,6 +62,20 @@ function Index() {
   const { projects, deployments, testimonials: quotes } = Route.useLoaderData();
   const products = projects.filter((p) => p.kind === "product");
   const router = useRouter();
+  // Depoimentos reais autorizados têm prioridade. Os modelos só aparecem fora do site público, para ver o
+  // layout, ou depois de confirmados (confirmed: true).
+  const templates = testimonialTemplates
+    .filter((t) => t.confirmed || !IS_PUBLIC_SITE)
+    .map((t) => ({
+      id: t.id,
+      author: t.author,
+      role: t.role,
+      quote: t.quote,
+      project_slug: null,
+      project_title: null,
+      example: !t.confirmed,
+    }));
+  const proof = quotes.length > 0 ? quotes : templates;
   // Quem voltar a uma aba que já estava aberta vê a lista atualizada, sem recarregar.
   useEffect(() => {
     const refresh = () => {
@@ -153,20 +174,21 @@ function Index() {
               <span aria-hidden="true" className="my-5 block h-0.5 w-20 bg-accent" />
               <p className="font-light opacity-85">{values.text}</p>
             </Reveal>
-            <RevealList className="grid grid-cols-2 gap-6 sm:grid-cols-4 sm:divide-x sm:divide-primary-foreground/15">
+            <RevealList className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {values.items.map((v) => {
                 const ValueIcon = valueIcons[v.icon as keyof typeof valueIcons];
                 return (
                   <RevealItem
                     key={v.title}
-                    className="flex flex-col items-center gap-3 px-2 text-center"
+                    className="flex flex-col gap-3 rounded-2xl border border-primary-foreground/15 p-5"
                   >
-                    <ValueIcon aria-hidden="true" className="h-10 w-10" strokeWidth={1.4} />
-                    <p className="text-sm">
-                      {v.title}
-                      <br />
-                      <span className="opacity-80">{v.subtitle}</span>
-                    </p>
+                    <ValueIcon
+                      aria-hidden="true"
+                      className="h-8 w-8 text-accent"
+                      strokeWidth={1.6}
+                    />
+                    <h3 className="text-lg font-semibold">{v.title}</h3>
+                    <p className="text-sm font-light opacity-85">{v.text}</p>
                   </RevealItem>
                 );
               })}
@@ -221,9 +243,16 @@ function Index() {
           </Link>
         </Section>
 
+        {/* PROVA SOCIAL: depoimentos reais ou modelos já confirmados */}
+        {proof.length > 0 && (
+          <Section id="depoimentos" title={testimonials.title} intro={testimonials.intro}>
+            <TestimonialList items={proof} />
+          </Section>
+        )}
+
         {/* PLANOS (RESUMO) */}
         <Section id="planos" title={plans.title} intro={plans.intro} tone="muted">
-          <PlanCards compact />
+          <PlanCards />
           <p className="mt-6 text-sm text-muted-foreground">{plans.note}</p>
           <Link
             to="/planos"
@@ -233,13 +262,6 @@ function Index() {
             {plans.more}
           </Link>
         </Section>
-
-        {/* DEPOIMENTOS: só aparecem quando houver depoimentos reais autorizados */}
-        {quotes.length > 0 && (
-          <Section id="depoimentos" title={testimonials.title} intro={testimonials.intro}>
-            <TestimonialList items={quotes} />
-          </Section>
-        )}
 
         {/* PROCESSO DE IMPLANTAÇÃO */}
         <section

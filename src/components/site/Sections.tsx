@@ -300,11 +300,21 @@ export function ProjectCard({
   );
 }
 
-export function TestimonialList({ items }: { items: PublicTestimonial[] }) {
+export function TestimonialList({
+  items,
+}: {
+  // "example": modelo ainda não confirmado (só aparece fora do site público).
+  items: (PublicTestimonial & { example?: boolean })[];
+}) {
   return (
-    <SwipeRow label="Depoimentos">
+    <SwipeRow label="Depoimentos" desktop="md:grid-cols-3">
       {items.map((t) => (
         <SwipeItem key={t.id} className="flex-col rounded-2xl border border-border bg-card p-6">
+          {t.example && (
+            <p className="mb-3 w-fit rounded-full bg-secondary px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary">
+              Exemplo: confirmar antes de publicar
+            </p>
+          )}
           <blockquote className="flex-1 text-lg leading-relaxed text-primary">
             “{t.quote}”
           </blockquote>
@@ -325,7 +335,7 @@ export function TestimonialList({ items }: { items: PublicTestimonial[] }) {
   );
 }
 
-export function PlanCards({ compact = false }: { compact?: boolean }) {
+export function PlanCards() {
   return (
     <SwipeRow label={plans.title} desktop="md:grid-cols-3">
       {plans.items.map((plan) => (
@@ -340,17 +350,14 @@ export function PlanCards({ compact = false }: { compact?: boolean }) {
           </p>
           <p className="mt-1 text-sm font-medium text-primary">{plan.setup}</p>
           <p className="mt-3 text-sm text-muted-foreground">{plan.summary}</p>
-          {!compact && (
-            <ul className="mt-4 flex-1 space-y-2 text-sm">
-              {plan.includes.map((item) => (
-                <li key={item} className="flex gap-2">
-                  <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                  {item}
-                </li>
-              ))}
-            </ul>
-          )}
-          {compact && <span aria-hidden="true" className="flex-1" />}
+          <ul className="mt-4 flex-1 space-y-2 text-sm">
+            {plan.includes.map((item) => (
+              <li key={item} className="flex gap-2">
+                <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                {item}
+              </li>
+            ))}
+          </ul>
           <a
             href={withBase(`/?assunto=orcamento&plano=${plan.id}#contato`)}
             data-track={`plano-${plan.id}`}

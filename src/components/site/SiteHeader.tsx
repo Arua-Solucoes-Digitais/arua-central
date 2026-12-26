@@ -1,15 +1,24 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { ChevronRight, Menu } from "lucide-react";
+import { ChevronRight, Menu, MessageCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Logo } from "./Shapes";
 import { FloatingContact } from "./FloatingContact";
 import { RevealItem, RevealList } from "./Motion";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { navigation } from "@/content/site";
+import { contactInfo, floatingContact, navigation } from "@/content/site";
 import { withBase } from "@/lib/paths";
+import { buildWhatsappUrl } from "@/lib/whatsapp";
 import { IS_PUBLIC_SITE } from "@/lib/demo-mode";
 
-const QUOTE_HREF = "/?assunto=orcamento#contato";
+// Botão principal do topo: abre o WhatsApp da Aruá; sem número cadastrado, leva ao formulário de contato.
+const whatsappNumber = contactInfo.whatsapp.replace(/\D/g, "");
+const cta = whatsappNumber
+  ? {
+      href: buildWhatsappUrl(whatsappNumber, floatingContact.whatsappMessage),
+      external: true,
+    }
+  : { href: withBase("/?assunto=orcamento#contato"), external: false };
+const ctaProps = cta.external ? { target: "_blank", rel: "noopener noreferrer" } : {};
 
 export function SiteHeader() {
   const pathname = useLocation({ select: (l) => l.pathname });
@@ -41,8 +50,8 @@ export function SiteHeader() {
           <Logo />
         </Link>
         <div className="flex items-center gap-2">
-          <nav aria-label="Atalhos" className="hidden items-center gap-1 xl:flex">
-            {navigation.items.slice(1, -1).map((n) => (
+          <nav aria-label="Atalhos" className="hidden items-center gap-1 md:flex">
+            {navigation.items.map((n) => (
               <a
                 key={n.href}
                 href={withBase(n.href)}
@@ -55,10 +64,12 @@ export function SiteHeader() {
             ))}
           </nav>
           <a
-            href={withBase(QUOTE_HREF)}
+            href={cta.href}
+            {...ctaProps}
             data-track="menu-cta"
-            className="tap hidden rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 sm:inline-flex"
+            className="tap hidden items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 sm:inline-flex"
           >
+            <MessageCircle aria-hidden="true" className="h-4 w-4" />
             {navigation.cta}
           </a>
           <Sheet>
@@ -101,10 +112,12 @@ export function SiteHeader() {
               >
                 <SheetClose asChild>
                   <a
-                    href={withBase(QUOTE_HREF)}
+                    href={cta.href}
+                    {...ctaProps}
                     data-track="menu-cta-folha"
-                    className="tap flex min-h-12 items-center justify-center rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground"
+                    className="tap flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground"
                   >
+                    <MessageCircle aria-hidden="true" className="h-5 w-5" />
                     {navigation.cta}
                   </a>
                 </SheetClose>
@@ -137,17 +150,16 @@ export function SiteFooter() {
             © {new Date().getFullYear()} Aruá. Inovação com harmonia, soluções com propósito.
           </span>
           <nav aria-label="Rodapé" className="flex flex-wrap gap-x-5 gap-y-1">
+            {navigation.footer.map((n) => (
+              <a key={n.href} href={withBase(n.href)} className="tap py-2 hover:text-primary">
+                {n.label}
+              </a>
+            ))}
             {!IS_PUBLIC_SITE && (
               <Link to="/status" className="py-2 hover:text-primary">
                 Status dos sistemas
               </Link>
             )}
-            <Link to="/suporte" className="py-2 hover:text-primary">
-              Suporte
-            </Link>
-            <Link to="/privacidade" className="py-2 hover:text-primary">
-              Política de Privacidade
-            </Link>
           </nav>
         </div>
       </footer>
