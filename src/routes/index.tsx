@@ -9,7 +9,6 @@ import {
   plans,
   process,
   services,
-  testimonials,
   testimonialTemplates,
   values,
 } from "@/content/site";
@@ -17,6 +16,7 @@ import { fetchShowcase } from "@/lib/api";
 import { IS_PUBLIC_SITE } from "@/lib/demo-mode";
 import { LogoSymbol, SoftWaves, Swoosh } from "@/components/site/Shapes";
 import { SiteFooter, SiteHeader } from "@/components/site/SiteHeader";
+import { CommentsSection } from "@/components/site/CommentsSection";
 import { ContactForm } from "@/components/site/ContactForm";
 import { Reveal, RevealItem, RevealList } from "@/components/site/Motion";
 import { SwipeItem, SwipeRow } from "@/components/site/SwipeRow";
@@ -27,7 +27,6 @@ import {
   PlanCards,
   ProjectCard,
   Section,
-  TestimonialList,
 } from "@/components/site/Sections";
 
 const valueIcons = {
@@ -63,7 +62,7 @@ function Index() {
   const products = projects.filter((p) => p.kind === "product");
   const router = useRouter();
   // Depoimentos reais autorizados têm prioridade. Os modelos só aparecem fora do site público, para ver o
-  // layout, ou depois de confirmados (confirmed: true).
+  // layout, ou depois de confirmados (confirmed: true). Os comentários aprovados vêm do Supabase.
   const templates = testimonialTemplates
     .filter((t) => t.confirmed || !IS_PUBLIC_SITE)
     .map((t) => ({
@@ -75,7 +74,6 @@ function Index() {
       project_title: null,
       example: !t.confirmed,
     }));
-  const proof = quotes.length > 0 ? quotes : templates;
   // Quem voltar a uma aba que já estava aberta vê a lista atualizada, sem recarregar.
   useEffect(() => {
     const refresh = () => {
@@ -244,11 +242,7 @@ function Index() {
         </Section>
 
         {/* PROVA SOCIAL: depoimentos reais ou modelos já confirmados */}
-        {proof.length > 0 && (
-          <Section id="depoimentos" title={testimonials.title} intro={testimonials.intro}>
-            <TestimonialList items={proof} />
-          </Section>
-        )}
+        <CommentsSection quotes={quotes} templates={templates} />
 
         {/* PLANOS (RESUMO) */}
         <Section id="planos" title={plans.title} intro={plans.intro} tone="muted">
