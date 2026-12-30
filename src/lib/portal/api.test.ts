@@ -7,6 +7,7 @@ import {
   passwordProblem,
   returnProblem,
   siteProblem,
+  siteStatus,
   ticketProblem,
   whatsappNumber,
   type ClientInput,
@@ -38,6 +39,26 @@ describe("validação do painel", () => {
       "exemplo.com.br",
     ])
       expect(siteProblem({ name: "Site", url })).toMatch(/https/);
+  });
+});
+
+describe("situação do site", () => {
+  const now = Date.parse("2026-12-31T12:00:00Z");
+  const check = (ok: boolean, checked_at: string) => ({
+    site_id: "s",
+    ok,
+    http_status: 200,
+    checked_at,
+  });
+  const on = { monitored: true };
+  it("mostra a última verificação só enquanto ela é recente", () => {
+    expect(siteStatus(on, check(true, "2026-12-31T11:55:00Z"), now)).toMatch(/^No ar/);
+    expect(siteStatus(on, check(false, "2026-12-31T11:55:00Z"), now)).toMatch(/^Fora do ar/);
+    expect(siteStatus(on, check(true, "2026-12-31T10:00:00Z"), now)).toMatch(/^Sem verificação/);
+    expect(siteStatus(on, undefined, now)).toMatch(/^Aguardando/);
+    expect(siteStatus({ monitored: false }, check(true, "2026-12-31T11:55:00Z"), now)).toMatch(
+      /pausada/,
+    );
   });
 });
 

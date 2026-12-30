@@ -20,6 +20,7 @@ import {
   saveClient,
   saveNotes,
   saveSite,
+  siteStatus,
   type Client,
   type ClientInput,
   type Plan,
@@ -322,11 +323,7 @@ function Sites({ clientId }: { clientId: string }) {
                   >
                     {s.url}
                   </a>
-                  <span className="block text-muted-foreground">
-                    {check
-                      ? `${check.ok ? "No ar" : "Fora do ar"} · verificado em ${when(check.checked_at)}`
-                      : "Ainda não verificado (o monitoramento chega na fase 4)"}
-                  </span>
+                  <span className="block text-muted-foreground">{siteStatus(s, check)}</span>
                 </span>
                 <span className="flex flex-wrap gap-2">
                   <Button

@@ -882,6 +882,92 @@ await call("b", `public.post_message('${tN}','x')`);
 await db.exec(`delete from public.tickets where id='${tN}'`);
 check("apagar o chamado apaga o aviso", (await queue()).length === 0);
 
+console.log("\n— Verificação dos sites (fase 4) —");
+await db.exec(`delete from public.sites where id not in ('${SITE.a}','${SITE.b}')`);
+await db.exec(
+  "delete from private.owner_notices; delete from public.site_checks; update public.clients set status='ativo' where id='" +
+    CLIENT.a +
+    "'",
+);
+const due = async (who = "anon", key = KEY) =>
+  as(who, `select * from public.claim_site_checks('${key}')`);
+const record = (results, key = KEY, who = "anon") =>
+  as(who, `select public.record_site_checks('${key}', '${JSON.stringify(results)}'::jsonb)`);
+const again = () =>
+  db.exec("update private.site_state set claimed_at = now() - interval '5 minutes'");
+const running = async () => (await call("anon", "public.monitor_running()")).rows[0].v;
+const kinds = async () => (await queue()).map((n) => n.kind).join(",");
+check("antes da primeira rodada, o verificador consta como parado", (await running()) === false);
+check(
+  "chave errada não lista nem grava",
+  denied(await due("anon", "errada")) &&
+    denied(await record([{ site_id: SITE.a, ok: false }], "errada")) &&
+    (await count("owner", "site_checks")) === 0,
+);
+check(
+  "cliente logado não lista nem grava, nem com a chave",
+  denied(await due("a")) && denied(await record([], KEY, "a")),
+);
+const list = (await due()).rows;
+check(
+  "lista os sites acompanhados",
+  list
+    ?.map((s) => s.site_id)
+    .sort()
+    .join() === [SITE.a, SITE.b].sort().join(),
+);
+check("não repete a lista antes de 4 minutos", (await due()).rows?.length === 0);
+check("a rodada fica registrada", (await running()) === true);
+await db.exec("update private.monitor_run set last_run = now() - interval '2 hours'");
+check("duas horas sem rodar consta como parado", (await running()) === false);
+await again();
+await db.exec(
+  `update public.sites set monitored=false where id='${SITE.a}'; update public.clients set status='inativo' where id='${CLIENT.b}'`,
+);
+check("site pausado e cliente inativo ficam de fora", (await due()).rows?.length === 0);
+await record([{ site_id: SITE.a, ok: false }]);
+check("resultado de site pausado no meio é ignorado", (await count("owner", "site_checks")) === 0);
+await db.exec(
+  `update public.sites set monitored=true; update public.clients set status='ativo' where id='${CLIENT.b}'`,
+);
+const down = { site_id: SITE.a, ok: false, http_status: 500, latency_ms: 30, error: null };
+const up = { ...down, ok: true, http_status: 200 };
+await record([down, { ...up, site_id: SITE.b }]);
+check("uma falha só não avisa", (await kinds()) === "");
+await record([up]);
+await record([down]);
+check("falhas separadas por um acerto não avisam", (await kinds()) === "");
+await record([down]);
+check("duas falhas seguidas avisam", (await kinds()) === "queda");
+await record([down]);
+await record([down]);
+check("continuar fora do ar não repete o aviso", (await kinds()) === "queda");
+const fall = (await claim()).rows?.[0];
+check(
+  "o aviso de queda é urgente e traz o site",
+  fall?.kind === "queda" &&
+    fall.priority === "urgente" &&
+    fall.client === "Loja da Ana" &&
+    fall.subject === "Site da Ana (https://ana.exemplo.com.br)",
+);
+await record([up]);
+await record([up]);
+check("voltar avisa uma vez", (await kinds()) === "queda,volta");
+check("a cliente vê só as verificações do site dela", (await count("a", "site_checks")) === 8);
+check("site inexistente é ignorado", !(await record([{ ...up, site_id: ID.a }])).error);
+check(
+  "formato errado e lista grande são recusados",
+  code(await as("anon", `select public.record_site_checks('${KEY}', '{}'::jsonb)`)) === "22023" &&
+    code(await as("anon", `select public.record_site_checks('${KEY}', null)`)) === "22023" &&
+    code(await record(Array(51).fill(up))) === "22023",
+);
+await db.exec("update public.site_checks set checked_at = now() - interval '31 days'");
+await record([up]);
+check("verificações com mais de 30 dias são apagadas", (await count("a", "site_checks")) === 1);
+for (const t of ["site_state", "monitor_run"])
+  check(`ninguém da API lê private.${t}`, denied(await as("owner", `select * from private.${t}`)));
+await db.exec("delete from private.owner_notices");
+
 console.log("\n— Catálogo do banco —");
 const cat = async (q) => (await db.query(q)).rows.map((r) => r.x).join(", ");
 check(
@@ -901,7 +987,7 @@ check(
   (await cat(
     `select proname x from pg_proc p where pronamespace='public'::regnamespace and has_function_privilege('anon',p.oid,'execute') order by 1`,
   )) ===
-    "claim_owner_notices, confirm_owner_notices, list_approved_comments, submit_comment, submit_contact",
+    "claim_owner_notices, claim_site_checks, confirm_owner_notices, list_approved_comments, monitor_running, record_site_checks, submit_comment, submit_contact",
 );
 check(
   "visitante não tem privilégio em tabela",

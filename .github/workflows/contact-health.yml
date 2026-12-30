@@ -31,3 +31,15 @@ jobs:
             -d '{"p_topic":"outro","p_name":"verificacao","p_phone":"0000000000","p_consent":false}')
           echo "resposta: $code $(cat body.json)"
           test "$code" = "400" && grep -q '"22023"' body.json
+
+      # O verificador de sites e os avisos por e-mail rodam num Worker à parte. Se ele parar, ninguém mais avisa.
+      - name: O verificador de sites rodou na última hora
+        if: always()
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          answer=$(curl -sS -m 30 --retry 3 --retry-delay 10 -X POST "$SUPABASE_URL/rest/v1/rpc/monitor_running" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H "Content-Type: application/json" -d '{}')
+          echo "resposta: $answer"
+          test "$answer" = "true"

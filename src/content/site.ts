@@ -718,7 +718,7 @@ export const clientArea = {
     {
       icon: "track",
       title: "Seus sites",
-      text: "Os endereços dos sites que a Aruá cuida para você, reunidos num só lugar.",
+      text: "Veja se os sites que a Aruá cuida para você estão no ar, com a hora da última verificação.",
       soon: false,
     },
     {
