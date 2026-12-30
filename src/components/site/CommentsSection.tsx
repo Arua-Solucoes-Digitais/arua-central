@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { contactInfo, testimonials } from "@/content/site";
+import { testimonials, whatsappMessages } from "@/content/site";
+import { aruaWhatsapp, whatsappLinkProps } from "@/lib/arua-whatsapp";
 import {
   COMMENT_LIMITS,
   COMMENTS_ENABLED,
@@ -15,7 +16,6 @@ import {
   type ApprovedComment,
 } from "@/lib/comments-store";
 import type { PublicTestimonial } from "@/lib/schemas";
-import { buildWhatsappUrl } from "@/lib/whatsapp";
 import { Section, TestimonialList } from "./Sections";
 
 type Card = PublicTestimonial & { example?: boolean };
@@ -46,7 +46,6 @@ export function CommentsSection({
   }, [enabled]);
 
   const items: Card[] = [...quotes, ...approved.map(fromComment), ...templates];
-  const whatsapp = `https://wa.me/${contactInfo.whatsapp.replace(/\D/g, "")}`;
 
   return (
     <Section id="depoimentos" title={testimonials.title} intro={testimonials.intro}>
@@ -81,12 +80,8 @@ export function CommentsSection({
               Para deixar um comentário, fale com a gente pelo{" "}
               <a
                 className="text-primary underline underline-offset-4"
-                href={buildWhatsappUrl(
-                  whatsapp,
-                  "Olá! Sou cliente da Aruá e quero deixar um comentário.",
-                )}
-                target="_blank"
-                rel="noopener noreferrer"
+                href={aruaWhatsapp(whatsappMessages.comment)}
+                {...whatsappLinkProps}
               >
                 WhatsApp
               </a>

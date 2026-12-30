@@ -4,10 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { contact, contactInfo, plans } from "@/content/site";
+import { contact, plans } from "@/content/site";
 import { IS_PUBLIC_SITE } from "@/lib/demo-mode";
 import { CONTACT_STORAGE_ENABLED, contactProblem, saveContact } from "@/lib/contact-store";
-import { buildWhatsappUrl } from "@/lib/whatsapp";
+import { aruaWhatsapp } from "@/lib/arua-whatsapp";
 import { sendContactMessage } from "@/lib/api";
 import { contactSchema, contactTopicSchema, type ContactTopic } from "@/lib/schemas";
 import { selectClass } from "@/components/admin/fields";
@@ -41,7 +41,7 @@ export function whatsappContactUrl(topic: ContactTopic, name: string, message: s
     name.trim() && `Nome: ${name.trim()}`,
     message.trim(),
   ];
-  return buildWhatsappUrl(contactInfo.whatsapp, lines.filter(Boolean).join("\n"));
+  return aruaWhatsapp(lines.filter(Boolean).join("\n"));
 }
 
 // O botão abre o WhatsApp com a mensagem pronta. O site só guarda o contato se puder (canStore)

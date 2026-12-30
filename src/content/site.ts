@@ -39,6 +39,19 @@ export const floatingContact = {
   quoteLabel: "Pedir orçamento",
 };
 
+// Mensagens que já vão escritas no WhatsApp, conforme o botão clicado. O link é montado em
+// src/lib/arua-whatsapp.ts, com o número de contactInfo.
+export const whatsappMessages = {
+  general: "Olá! Vim pelo site da Aruá e quero conversar sobre um projeto.",
+  hero: "Olá! Vim pelo site da Aruá e quero uma solução para o meu negócio.",
+  plan: (name: string) => `Olá! Vim pelo site da Aruá e tenho interesse no plano ${name}.`,
+  project: (title: string) => `Olá! Vi "${title}" no site da Aruá e quero uma solução parecida.`,
+  segment: (audience: string) =>
+    `Olá! Vim pelo site da Aruá. Tenho ${audience.toLowerCase()} e quero uma solução parecida.`,
+  comment: "Olá! Sou cliente da Aruá e quero deixar um comentário.",
+  closing: "Olá! Vim pelo site da Aruá e quero conversar sobre o meu negócio.",
+};
+
 export const brand = {
   name: "Aruá",
   subtitle: "Soluções Digitais",
@@ -88,11 +101,11 @@ export const values = {
 export const hero = {
   // Marca em destaque acima do título: "Aruá" + o que a empresa entrega.
   eyebrow: { brand: "Aruá", highlight: "Soluções Digitais" },
-  title: "Seu negócio fácil de encontrar e fácil de comprar.",
+  title: "Seu negócio com um sistema próprio para vender.",
   subtitle:
-    "Sites, catálogos com pedido pelo WhatsApp e redes sociais para o comércio local. Você fala direto com quem desenvolve.",
-  primaryCta: "Falar com a Aruá",
-  secondaryCta: "Ver demonstrações",
+    "Tenha seu site ou catálogo digital, receba pedidos organizados pelo WhatsApp e fortaleça a presença do seu negócio com suporte humano direto.",
+  primaryCta: "Quero uma solução para meu negócio",
+  secondaryCta: "Conhecer os produtos",
 };
 
 export const pains = {
@@ -152,6 +165,84 @@ export const services: { title: string; intro: string; more: string; groups: Ser
   ],
 };
 
+// Produtos na página inicial, pelo tipo de negócio. Cada um tem um exemplo real funcionando.
+// Os produtos cadastrados na Área restrita continuam no Portfólio.
+export const segments = {
+  title: "Produtos Aruá",
+  intro: "Escolha pelo seu tipo de negócio e veja um exemplo funcionando antes de conversar.",
+  problemLabel: "O problema",
+  solutionLabel: "A solução",
+  cta: "Quero uma solução parecida",
+  items: [
+    {
+      id: "lojas",
+      audience: "Loja de roupas ou comércio local",
+      product: "Aruá E-commerce",
+      problem: "Vender só por mensagem deixa os pedidos soltos, sem catálogo e sem preço claro.",
+      solution:
+        "Catálogo com sacola: o cliente escolhe as peças e o pedido chega pronto no seu WhatsApp, com painel para você editar preços e estoque.",
+      image: "/produtos/loja.webp",
+      imageAlt: "Vitrine de demonstração de uma loja de joias em prata",
+      examples: [
+        {
+          label: "Ver exemplo de loja",
+          href: "https://arua-street98-demo.aruasolucoes.workers.dev/",
+        },
+      ],
+    },
+    {
+      id: "restaurantes",
+      audience: "Restaurante ou lanchonete",
+      product: "Site com cardápio e pedido online",
+      problem:
+        "O cliente não acha o cardápio e os pedidos chegam espalhados entre WhatsApp e telefone.",
+      solution:
+        "Página com cardápio em destaque e um caminho direto para o pedido. O Tlim, nossa central de pedidos, está em desenvolvimento.",
+      image: "/produtos/restaurante.webp",
+      imageAlt: "Página de exemplo de uma hamburgueria com o cardápio em destaque",
+      examples: [
+        { label: "Ver exemplo de restaurante", href: "/exemplos/restaurante" },
+        { label: "Conhecer o Tlim", href: "/demonstracoes/tlim" },
+      ],
+    },
+    {
+      id: "hospedagens",
+      audience: "Pousada ou hospedagem",
+      product: "Site para hospedagem",
+      problem: "Os pedidos de reserva chegam soltos, sem datas, número de hóspedes ou acomodação.",
+      solution:
+        "Página da hospedagem com pedido de reserva completo, que chega pronto no seu WhatsApp para você responder.",
+      image: "/produtos/hospedagem.webp",
+      imageAlt: "Página de exemplo de uma pousada com o formulário de pedido de reserva",
+      examples: [{ label: "Ver exemplo de pousada", href: "/exemplos/pousada" }],
+    },
+  ],
+  allCta: "Ver todo o portfólio",
+};
+
+// Informações extras dos cards do Portfólio, pelo endereço (slug) do projeto cadastrado no painel.
+// Projeto sem entrada aqui aparece só com o que veio do painel.
+export const projectDetails: Record<
+  string,
+  { audience: string; image?: string; imageAlt?: string }
+> = {
+  tlim: {
+    audience: "Restaurantes, lanchonetes e delivery",
+    image: "/produtos/tlim.webp",
+    imageAlt: "Tela de demonstração do Tlim com o cardápio online",
+  },
+  "arua-site-restaurante": {
+    audience: "Restaurantes e lanchonetes",
+    image: "/produtos/restaurante.webp",
+    imageAlt: "Página de exemplo de uma hamburgueria",
+  },
+  "arua-ecommerce": {
+    audience: "Lojas de roupas e comércio local",
+    image: "/produtos/loja.webp",
+    imageAlt: "Vitrine de demonstração de uma loja de joias em prata",
+  },
+};
+
 // Os projetos em si são cadastrados na Área restrita (/admin), não aqui.
 export const baseProjects = {
   title: "Produtos Aruá",
@@ -159,6 +250,8 @@ export const baseProjects = {
   demoCta: "Ver demonstração",
   liveCta: "Abrir sistema ao vivo",
   detailsCta: "Conhecer o projeto",
+  similarCta: "Quero uma solução parecida",
+  audienceLabel: "Para",
   allCta: "Ver todo o portfólio",
   empty: "Em breve, novos projetos por aqui.",
   page: {
@@ -195,6 +288,7 @@ export const plans: {
   note: string;
   more: string;
   cta: string;
+  ctaNote: string;
   items: Plan[];
   comparison: { title: string; rows: { label: string; plans: boolean[] }[] };
 } = {
@@ -204,6 +298,7 @@ export const plans: {
   note: "A implantação é paga uma vez. Verba de anúncios, domínio e integrações são à parte. A quantidade de publicações e de sessões é definida na proposta.",
   more: "Comparar planos",
   cta: "Quero este plano",
+  ctaNote: "Abre o WhatsApp com o plano escolhido na mensagem.",
   items: [
     {
       id: "essencial",
@@ -289,12 +384,37 @@ export const pricing = {
   ],
 };
 
-export const faq: { title: string; items: { q: string; a: string }[] } = {
+export const faq: {
+  title: string;
+  more: string;
+  items: { q: string; a: string }[];
+} = {
   title: "Perguntas frequentes",
+  more: "Mais perguntas",
   items: [
     {
       q: "Quanto tempo leva para meu site ficar pronto?",
       a: "Depende do tamanho do projeto. O prazo vai por escrito na proposta, antes de você aprovar.",
+    },
+    {
+      q: "Eu consigo editar meus produtos e preços?",
+      a: "Sim. Os planos incluem um painel simples para você editar preços e itens do seu site ou catálogo.",
+    },
+    {
+      q: "A hospedagem e o domínio estão incluídos?",
+      a: "A hospedagem está incluída em todos os planos. O domínio (o endereço, como seunegocio.com.br) é contratado à parte.",
+    },
+    {
+      q: "Existe taxa por venda ou outro custo?",
+      a: "A Aruá não cobra comissão sobre as suas vendas: você paga a implantação, uma vez, e a mensalidade do plano. Ficam à parte o domínio, a verba de anúncios e integrações especiais. Se você cobrar por maquininha ou link de pagamento, as taxas são as do seu banco ou provedor.",
+    },
+    {
+      q: "Como funciona o suporte?",
+      a: "Pelo WhatsApp, direto com quem desenvolveu a sua solução.",
+    },
+    {
+      q: "Posso mudar de plano depois?",
+      a: "Pode. Você muda de plano quando o momento do seu negócio pedir.",
     },
     {
       q: "Emite nota fiscal ou substitui meu caixa?",
@@ -309,12 +429,12 @@ export const faq: { title: string; items: { q: string; a: string }[] } = {
       a: "Ainda não. O que está no site é uma demonstração, com restaurante fictício e dados simulados.",
     },
     {
-      q: "O valor do plano inclui a criação do site?",
-      a: "Os planos cobrem manter, atualizar e divulgar. A criação de site ou aplicação sob medida é orçada à parte.", // A CONFERIR
+      q: "O que a implantação inclui?",
+      a: "A implantação, paga uma vez, coloca o seu site ou catálogo no ar. Sistemas sob medida são orçados à parte.",
     },
     {
       q: "A verba dos anúncios está incluída?",
-      a: "Não. A Aruá cuida das campanhas; o valor investido nos anúncios é pago direto à plataforma, como Meta ou Google.", // A CONFERIR
+      a: "Não. A Aruá cuida das campanhas; o valor investido nos anúncios é pago direto à plataforma, como Meta ou Google.",
     },
     {
       q: "Meus dados e os dos meus clientes ficam seguros?",
@@ -322,7 +442,7 @@ export const faq: { title: string; items: { q: string; a: string }[] } = {
     },
     {
       q: "Posso ver um sistema da Aruá funcionando antes de contratar?",
-      a: "Pode. No portfólio há demonstrações que você abre no celular, no tablet ou no computador.",
+      a: "Pode. Nos produtos e no portfólio há demonstrações que você abre no celular, no tablet ou no computador.",
     },
   ],
 };
@@ -549,8 +669,9 @@ export const testimonialTemplates: {
 ];
 
 export const contact = {
-  title: "Contato",
-  intro: "Conte o que você precisa.",
+  title: "Vamos conversar sobre o seu negócio?",
+  intro: "Conte como você vende hoje. A conversa é pelo WhatsApp, direto com quem desenvolve.",
+  closingCta: "Falar no WhatsApp agora",
   whatsappCta: "Enviar pelo WhatsApp",
   whatsappNote:
     "O site não guarda esses dados: eles vão na mensagem que você envia pelo WhatsApp. Veja a",

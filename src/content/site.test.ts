@@ -20,6 +20,31 @@ describe("valores do site", () => {
     expect(JSON.stringify(others)).not.toMatch(/R\$\s?\d/);
   });
 
+  it("cada produto da página inicial diz para quem é, o problema, a solução e tem exemplo real", () => {
+    expect(site.segments.items.map((x) => x.id)).toEqual(["lojas", "restaurantes", "hospedagens"]);
+    for (const x of site.segments.items) {
+      expect(x.audience && x.problem && x.solution && x.imageAlt).toBeTruthy();
+      expect(x.examples.length).toBeGreaterThan(0);
+      for (const e of x.examples) expect(e.href).toMatch(/^(https:\/\/|\/[a-z])/);
+    }
+  });
+
+  it("a primeira dobra não promete resultado garantido", () => {
+    expect(`${site.hero.title} ${site.hero.subtitle}`).not.toMatch(/garant|dobr|triplic|\d+\s?%/i);
+    expect(site.hero.primaryCta).toBe("Quero uma solução para meu negócio");
+  });
+
+  it("a página inicial mostra as 6 perguntas comerciais primeiro", () => {
+    expect(site.faq.items.slice(0, 6).map((f) => f.q)).toEqual([
+      "Quanto tempo leva para meu site ficar pronto?",
+      "Eu consigo editar meus produtos e preços?",
+      "A hospedagem e o domínio estão incluídos?",
+      "Existe taxa por venda ou outro custo?",
+      "Como funciona o suporte?",
+      "Posso mudar de plano depois?",
+    ]);
+  });
+
   it("os planos listam de 3 a 4 itens cada, e cada item dos planos está no comparativo", () => {
     const labels = site.plans.comparison.rows.map((r) => r.label);
     for (const plan of site.plans.items) {

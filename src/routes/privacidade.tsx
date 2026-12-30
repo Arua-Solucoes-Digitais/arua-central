@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { contactInfo } from "@/content/site";
+import { aruaWhatsapp, whatsappLinkProps } from "@/lib/arua-whatsapp";
 import { IS_PUBLIC_SITE } from "@/lib/demo-mode";
 import { CONTACT_STORAGE_ENABLED } from "@/lib/contact-store";
 import { SiteHeader, SiteFooter } from "@/components/site/SiteHeader";
@@ -121,12 +121,7 @@ function PublicSiteSections() {
       <h2 className={heading}>Seus direitos</h2>
       <p>
         Para pedir acesso, correção ou exclusão dos seus dados, fale com a Aruá pelo{" "}
-        <a
-          className="text-primary underline"
-          href={`https://wa.me/${contactInfo.whatsapp}`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
+        <a className="text-primary underline" href={aruaWhatsapp()} {...whatsappLinkProps}>
           WhatsApp
         </a>
         .

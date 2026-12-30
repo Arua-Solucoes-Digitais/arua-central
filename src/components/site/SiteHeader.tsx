@@ -5,20 +5,14 @@ import { Logo } from "./Shapes";
 import { FloatingContact } from "./FloatingContact";
 import { RevealItem, RevealList } from "./Motion";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { contactInfo, floatingContact, navigation } from "@/content/site";
+import { navigation } from "@/content/site";
 import { withBase } from "@/lib/paths";
-import { buildWhatsappUrl } from "@/lib/whatsapp";
+import { aruaWhatsapp, whatsappLinkProps } from "@/lib/arua-whatsapp";
 import { IS_PUBLIC_SITE } from "@/lib/demo-mode";
 
-// Botão principal do topo: abre o WhatsApp da Aruá; sem número cadastrado, leva ao formulário de contato.
-const whatsappNumber = contactInfo.whatsapp.replace(/\D/g, "");
-const cta = whatsappNumber
-  ? {
-      href: buildWhatsappUrl(whatsappNumber, floatingContact.whatsappMessage),
-      external: true,
-    }
-  : { href: withBase("/?assunto=orcamento#contato"), external: false };
-const ctaProps = cta.external ? { target: "_blank", rel: "noopener noreferrer" } : {};
+// Botão principal do topo: WhatsApp da Aruá (ou o formulário, se não houver número cadastrado).
+const cta = { href: aruaWhatsapp() };
+const ctaProps = whatsappLinkProps;
 
 export function SiteHeader() {
   const pathname = useLocation({ select: (l) => l.pathname });
@@ -46,7 +40,7 @@ export function SiteHeader() {
         Pular para o conteúdo
       </a>
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-        <Link to="/" aria-label="Aruá — início" className="tap">
+        <Link to="/" aria-label="Aruá — início" className="tap flex min-h-11 items-center">
           <Logo />
         </Link>
         <div className="flex items-center gap-2">
@@ -162,8 +156,8 @@ export function SiteFooter() {
             )}
           </nav>
         </div>
+        <FloatingContact />
       </footer>
-      <FloatingContact />
     </>
   );
 }

@@ -68,6 +68,7 @@ export function RevealList({
   className?: string;
   onMount?: boolean;
   "aria-label"?: string;
+  tabIndex?: number;
 }) {
   const Tag = as === "ol" ? m.ol : as === "div" ? m.div : m.ul;
   const trigger = onMount ? { animate: "shown" } : { whileInView: "shown", viewport: VIEWPORT };

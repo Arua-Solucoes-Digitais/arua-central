@@ -2,16 +2,19 @@ import { useEffect } from "react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { BadgePercent, Headset, MessageCircle, Zap } from "lucide-react";
 import {
-  baseProjects,
   contact,
+  faq,
   hero,
   pains,
   plans,
   process,
+  segments,
   services,
   testimonialTemplates,
   values,
+  whatsappMessages,
 } from "@/content/site";
+import { aruaWhatsapp, whatsappLinkProps } from "@/lib/arua-whatsapp";
 import { fetchShowcase } from "@/lib/api";
 import { IS_PUBLIC_SITE } from "@/lib/demo-mode";
 import { LogoSymbol, SoftWaves, Swoosh } from "@/components/site/Shapes";
@@ -22,10 +25,11 @@ import { Reveal, RevealItem, RevealList } from "@/components/site/Motion";
 import { SwipeItem, SwipeRow } from "@/components/site/SwipeRow";
 import {
   ContactDetails,
+  FaqList,
   hasContactDetails,
   Icon,
   PlanCards,
-  ProjectCard,
+  SegmentCards,
   Section,
 } from "@/components/site/Sections";
 
@@ -42,14 +46,17 @@ export const Route = createFileRoute("/")({
   headers: () => ({ "Cache-Control": "no-cache" }),
   head: () => ({
     meta: [
-      { title: "Aruá Soluções Digitais — sites, sistemas e social media" },
+      { title: "Aruá Soluções Digitais — site, catálogo e pedidos pelo WhatsApp" },
       {
         name: "description",
         content:
-          "Sites, aplicações sob medida, social media e produção audiovisual com hospedagem, manutenção e suporte. Conheça os planos e veja projetos ao vivo.",
+          "Site ou catálogo próprio para lojas, restaurantes e hospedagens, com pedidos organizados pelo WhatsApp, redes sociais e suporte direto com quem desenvolve.",
       },
       { property: "og:title", content: "Aruá Soluções Digitais" },
-      { property: "og:description", content: "Inovação com harmonia, soluções com propósito." },
+      {
+        property: "og:description",
+        content: "Site ou catálogo próprio com pedidos organizados pelo WhatsApp.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -58,8 +65,8 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const { projects, deployments, testimonials: quotes } = Route.useLoaderData();
-  const products = projects.filter((p) => p.kind === "product");
+  // O painel ainda fornece os depoimentos; os produtos da página inicial vêm de segments.
+  const { testimonials: quotes } = Route.useLoaderData();
   const router = useRouter();
   // Depoimentos reais autorizados têm prioridade. Os modelos só aparecem fora do site público, para ver o
   // layout, ou depois de confirmados (confirmed: true). Os comentários aprovados vêm do Supabase.
@@ -114,21 +121,26 @@ function Index() {
                   {hero.subtitle}
                 </p>
               </RevealItem>
-              <RevealItem as="div" className="mt-7 flex flex-col gap-3 sm:flex-row md:mt-8">
+              <RevealItem
+                as="div"
+                className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap md:mt-8"
+              >
                 <a
-                  href="#contato"
-                  data-track="hero-orcamento"
-                  className="tap flex min-h-12 items-center justify-center rounded-full bg-primary px-6 py-3 font-semibold text-primary-foreground shadow-soft transition-opacity hover:opacity-90"
+                  href={aruaWhatsapp(whatsappMessages.hero)}
+                  {...whatsappLinkProps}
+                  data-track="hero-whatsapp"
+                  className="tap flex min-h-12 sm:whitespace-nowrap items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-center font-semibold text-primary-foreground shadow-soft transition-opacity hover:opacity-90"
                 >
+                  <MessageCircle aria-hidden="true" className="h-5 w-5 shrink-0" />
                   {hero.primaryCta}
                 </a>
-                <Link
-                  to="/portfolio"
-                  data-track="hero-portfolio"
-                  className="tap flex min-h-12 items-center justify-center rounded-full border border-border bg-background px-6 py-3 font-semibold text-primary transition-colors hover:bg-secondary"
+                <a
+                  href="#projetos"
+                  data-track="hero-produtos"
+                  className="tap flex min-h-12 sm:whitespace-nowrap items-center justify-center rounded-full border border-border bg-background px-6 py-3 font-semibold text-primary transition-colors hover:bg-secondary"
                 >
                   {hero.secondaryCta}
-                </Link>
+                </a>
               </RevealItem>
             </RevealList>
             <Reveal onMount delay={0.35} className="flex flex-col items-center gap-5 md:gap-8">
@@ -219,25 +231,15 @@ function Index() {
           </Link>
         </Section>
 
-        {/* PRODUTOS ARUÁ (do banco) */}
-        <Section id="projetos" title={baseProjects.title} intro={baseProjects.intro}>
-          {products.length === 0 ? (
-            <p className="text-muted-foreground">{baseProjects.empty}</p>
-          ) : (
-            <SwipeRow label={baseProjects.title}>
-              {products.map((p) => (
-                <SwipeItem key={p.id}>
-                  <ProjectCard project={p} deployments={deployments} />
-                </SwipeItem>
-              ))}
-            </SwipeRow>
-          )}
+        {/* PRODUTOS ARUÁ: por tipo de negócio, com exemplos reais (src/content/site.ts → segments) */}
+        <Section id="projetos" title={segments.title} intro={segments.intro}>
+          <SegmentCards />
           <Link
             to="/portfolio"
             data-track="home-portfolio"
             className="mt-8 inline-block font-semibold text-primary underline underline-offset-4"
           >
-            {baseProjects.allCta}
+            {segments.allCta}
           </Link>
         </Section>
 
@@ -299,6 +301,18 @@ function Index() {
           </div>
         </section>
 
+        {/* PERGUNTAS FREQUENTES */}
+        <Section id="perguntas" title={faq.title} tone="muted">
+          <FaqList limit={6} />
+          <Link
+            to="/suporte"
+            data-track="home-mais-perguntas"
+            className="mt-6 inline-block font-semibold text-primary underline underline-offset-4"
+          >
+            {faq.more}
+          </Link>
+        </Section>
+
         {/* CONTATO */}
         <section
           id="contato"
@@ -314,7 +328,16 @@ function Index() {
               <h2 id="contato-title" className="text-3xl font-bold text-primary sm:text-4xl">
                 {contact.title}
               </h2>
-              <p className="mb-8 mt-3 text-lg text-muted-foreground">{contact.intro}</p>
+              <p className="mt-3 text-lg text-muted-foreground">{contact.intro}</p>
+              <a
+                href={aruaWhatsapp(whatsappMessages.closing)}
+                {...whatsappLinkProps}
+                data-track="fechamento-whatsapp"
+                className="tap mb-8 mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 font-semibold text-primary-foreground shadow-soft transition-opacity hover:opacity-90"
+              >
+                <MessageCircle aria-hidden="true" className="h-5 w-5" />
+                {contact.closingCta}
+              </a>
               <ContactForm />
             </Reveal>
             <ContactAside />
@@ -329,11 +352,11 @@ function Index() {
 function ContactAside() {
   if (!hasContactDetails()) return null;
   return (
-    <aside aria-labelledby="contato-info" className="h-fit rounded-2xl bg-secondary p-6">
+    <div aria-labelledby="contato-info" className="h-fit rounded-2xl bg-secondary p-6">
       <h3 id="contato-info" className="mb-4 text-lg font-semibold text-primary">
         {contact.infoTitle}
       </h3>
       <ContactDetails />
-    </aside>
+    </div>
   );
 }

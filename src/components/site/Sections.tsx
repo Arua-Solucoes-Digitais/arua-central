@@ -1,4 +1,5 @@
 // Blocos reaproveitados pelas páginas públicas. O texto vem de src/content/site.ts e do banco.
+import { aruaWhatsapp, whatsappLinkProps } from "@/lib/arua-whatsapp";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import {
@@ -32,6 +33,9 @@ import {
   baseProjects,
   COMING_SOON,
   contactInfo,
+  projectDetails,
+  segments,
+  whatsappMessages,
   faq,
   environments,
   liveStates,
@@ -226,14 +230,21 @@ export function ProjectCard({
   deployments: PublicDeployment[];
 }) {
   const live = liveLink(deployments, project.slug);
+  const details = projectDetails[project.slug];
+  const image = project.image_id
+    ? withBase(`/media/${project.image_id}`)
+    : details?.image && withBase(details.image);
   return (
     <article className="flex w-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-transform duration-300 md:hover:-translate-y-1">
-      {project.image_id ? (
+      {image ? (
         <img
-          src={withBase(`/media/${project.image_id}`)}
-          alt=""
+          src={image}
+          alt={project.image_id ? "" : (details?.imageAlt ?? "")}
           loading="lazy"
-          className="aspect-[2/1] w-full object-cover md:aspect-video"
+          decoding="async"
+          width={1280}
+          height={720}
+          className="aspect-[2/1] w-full object-cover object-top md:aspect-video"
         />
       ) : (
         <div
@@ -254,6 +265,11 @@ export function ProjectCard({
           {isComingSoon(project, live) && <ComingSoonBadge label={COMING_SOON} />}
         </div>
         <h3 className="mt-2 text-lg font-semibold text-primary">{project.title}</h3>
+        {details?.audience && (
+          <p className="text-sm font-medium text-primary">
+            {baseProjects.audienceLabel}: {details.audience}
+          </p>
+        )}
         {project.client && <p className="text-sm text-muted-foreground">{project.client}</p>}
         <p className="mt-2 flex-1 text-muted-foreground">{project.description}</p>
         <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
@@ -261,7 +277,7 @@ export function ProjectCard({
             to="/projetos/$slug"
             params={{ slug: project.slug }}
             data-track={`projeto-${project.slug}`}
-            className="font-semibold text-primary underline underline-offset-4"
+            className="tap inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4"
           >
             {baseProjects.detailsCta}
             <span className="sr-only">: {project.title}</span>
@@ -272,7 +288,7 @@ export function ProjectCard({
               target="_blank"
               rel="noopener noreferrer"
               data-track={`ao-vivo-${project.slug}`}
-              className="inline-flex items-center gap-2 font-semibold text-primary underline underline-offset-4"
+              className="tap inline-flex min-h-11 items-center gap-2 font-semibold text-primary underline underline-offset-4"
             >
               {baseProjects.liveCta}
               <ExternalLink aria-hidden="true" className="h-4 w-4" />
@@ -284,7 +300,7 @@ export function ProjectCard({
                 href={withBase(project.demo_url)}
                 {...linkProps(project.demo_url)}
                 data-track={`demo-${project.slug}`}
-                className="inline-flex items-center gap-2 font-semibold text-primary underline underline-offset-4"
+                className="tap inline-flex min-h-11 items-center gap-2 font-semibold text-primary underline underline-offset-4"
               >
                 {baseProjects.demoCta}
                 {isExternal(project.demo_url) && (
@@ -294,6 +310,15 @@ export function ProjectCard({
               </a>
             )
           )}
+          <a
+            href={aruaWhatsapp(whatsappMessages.project(project.title))}
+            {...whatsappLinkProps}
+            data-track={`parecido-${project.slug}`}
+            className="tap inline-flex min-h-11 w-full items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 sm:w-auto"
+          >
+            {baseProjects.similarCta}
+            <span className="sr-only">: {project.title}</span>
+          </a>
         </div>
       </div>
     </article>
@@ -359,7 +384,8 @@ export function PlanCards() {
             ))}
           </ul>
           <a
-            href={withBase(`/?assunto=orcamento&plano=${plan.id}#contato`)}
+            href={aruaWhatsapp(whatsappMessages.plan(plan.name))}
+            {...whatsappLinkProps}
             data-track={`plano-${plan.id}`}
             className="tap mt-6 rounded-full bg-primary px-4 py-2.5 text-center text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
           >
@@ -430,7 +456,7 @@ export function ContactDetails() {
     contactInfo.whatsapp && {
       icon: MessageCircle,
       label: "WhatsApp",
-      href: `https://wa.me/${contactInfo.whatsapp.replace(/\D/g, "")}`,
+      href: aruaWhatsapp(),
       text: "Conversar pelo WhatsApp",
     },
     contactInfo.email && {
@@ -481,14 +507,14 @@ export function ContactDetails() {
   );
 }
 
-export function FaqList() {
+export function FaqList({ limit }: { limit?: number } = {}) {
   return (
     <Accordion
       type="single"
       collapsible
       className="max-w-3xl rounded-2xl border border-border bg-card px-6"
     >
-      {faq.items.map((item, i) => (
+      {faq.items.slice(0, limit).map((item, i) => (
         <AccordionItem key={item.q} value={`faq-${i}`}>
           <AccordionTrigger className="text-left text-base font-semibold text-primary">
             {item.q}
@@ -497,5 +523,69 @@ export function FaqList() {
         </AccordionItem>
       ))}
     </Accordion>
+  );
+}
+
+// Produtos da página inicial, por tipo de negócio: para quem é, o problema, a solução, um exemplo real e o
+// próximo passo (WhatsApp com a mensagem pronta).
+export function SegmentCards() {
+  return (
+    <SwipeRow label={segments.title} desktop="md:grid-cols-3">
+      {segments.items.map((s) => (
+        <SwipeItem
+          key={s.id}
+          className="flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-soft"
+        >
+          <img
+            src={withBase(s.image)}
+            alt={s.imageAlt}
+            loading="lazy"
+            decoding="async"
+            width={1280}
+            height={800}
+            className="aspect-[16/10] w-full object-cover object-top"
+          />
+          <div className="flex flex-1 flex-col p-6">
+            <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+              {s.audience}
+            </p>
+            <h3 className="mt-1 text-lg font-semibold text-primary">{s.product}</h3>
+            <dl className="mt-3 flex-1 space-y-3 text-sm">
+              <div>
+                <dt className="font-semibold text-primary">{segments.problemLabel}</dt>
+                <dd className="text-muted-foreground">{s.problem}</dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-primary">{segments.solutionLabel}</dt>
+                <dd className="text-muted-foreground">{s.solution}</dd>
+              </div>
+            </dl>
+            <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1">
+              {s.examples.map((e) => (
+                <a
+                  key={e.href}
+                  href={withBase(e.href)}
+                  {...linkProps(e.href)}
+                  data-track={`exemplo-${s.id}`}
+                  className="tap inline-flex min-h-11 items-center gap-2 font-semibold text-primary underline underline-offset-4"
+                >
+                  {e.label}
+                  {isExternal(e.href) && <ExternalLink aria-hidden="true" className="h-4 w-4" />}
+                </a>
+              ))}
+            </div>
+            <a
+              href={aruaWhatsapp(whatsappMessages.segment(s.audience))}
+              {...whatsappLinkProps}
+              data-track={`segmento-${s.id}`}
+              className="tap mt-4 inline-flex min-h-12 items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+            >
+              {segments.cta}
+              <span className="sr-only">: {s.audience}</span>
+            </a>
+          </div>
+        </SwipeItem>
+      ))}
+    </SwipeRow>
   );
 }
