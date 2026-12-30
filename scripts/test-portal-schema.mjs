@@ -746,7 +746,22 @@ await db.exec(
 const tOff = (await call("off", `public.open_ticket('Antigo','texto')`)).rows?.[0]?.v;
 await call("owner", `public.set_ticket_status('${tOff}','resolvido')`);
 await db.exec(`update public.clients set status='inativo' where id='${CLIENT.off}'`);
-check("inativo ainda lê o próprio histórico", (await count("off", "tickets")) === 1);
+for (const t of ["clients", "sites", "tickets", "ticket_messages"])
+  check(`inativo não vê ${t}`, (await count("off", t)) === 0);
+check(
+  "a tela do inativo recebe conta sem acesso",
+  (await call("off", "public.claim_client_access()")).rows?.[0]?.v === null,
+);
+const since = async () =>
+  (await db.query(`select inactive_since as v from public.clients where id='${CLIENT.off}'`))
+    .rows[0].v;
+const left = await since();
+check("a data de saída é gravada", left !== null);
+await as(
+  "owner",
+  `update public.clients set inactive_since = now() - interval '1 year', phone='1' where id='${CLIENT.off}'`,
+);
+check("editar o cadastro não muda a data de saída", +(await since()) === +left);
 check(
   "inativo não escreve",
   denied(await call("off", `public.post_message('${tOff}','reabrindo')`)),
@@ -760,6 +775,12 @@ check(
   (await as("owner", `select status from public.tickets where id='${tOff}'`)).rows[0].status ===
     "resolvido",
 );
+await as("owner", `update public.clients set status='ativo' where id='${CLIENT.off}'`);
+check(
+  "reativar devolve o acesso e limpa a data",
+  (await count("off", "tickets")) === 1 && (await since()) === null,
+);
+await as("owner", `update public.clients set status='inativo' where id='${CLIENT.off}'`);
 check(
   "situação nula é recusada com clareza",
   code(await call("owner", `public.set_ticket_status('${tOff}',null)`)) === "22023",

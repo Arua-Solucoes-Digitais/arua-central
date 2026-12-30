@@ -7,6 +7,7 @@ import { selectClass } from "@/components/admin/fields";
 import {
   LIMITS,
   PLANS,
+  deleteBy,
   deleteClient,
   deleteSite,
   latestChecks,
@@ -66,6 +67,7 @@ export function ClientsTab() {
                   <span className="text-sm text-muted-foreground">
                     {PLANS[c.plan]} · {c.status === "ativo" ? "Ativo" : "Inativo"}
                   </span>
+                  {c.inactive_since && <DeleteBy since={c.inactive_since} />}
                 </button>
               </li>
             ))}
@@ -96,6 +98,17 @@ export function ClientsTab() {
         <Empty>Escolha um cliente ou cadastre um novo.</Empty>
       )}
     </div>
+  );
+}
+
+function DeleteBy({ since }: { since: string }) {
+  const limit = deleteBy(since);
+  const late = limit < new Date();
+  return (
+    <span className={`block text-sm ${late ? "font-semibold text-destructive" : "text-primary"}`}>
+      {late ? "Prazo vencido: apagar os dados desde" : "Apagar os dados até"}{" "}
+      {limit.toLocaleDateString("pt-BR")}
+    </span>
   );
 }
 
@@ -136,7 +149,9 @@ function ClientEditor({
   async function remove() {
     if (!client || !onDeleted) return;
     if (
-      !window.confirm(`Apagar ${client.name}? Somem também os sites, verificações e chamados dele.`)
+      !window.confirm(
+        `Apagar ${client.name}? Somem também os sites, verificações e chamados dele. As contas de login (veja os e-mails em “Acesso do cliente”) precisam ser apagadas à parte, no Supabase: Authentication → Users.`,
+      )
     )
       return;
     try {
@@ -202,7 +217,7 @@ function ClientEditor({
               onChange={(e) => set("status", e.target.value as ClientInput["status"])}
             >
               <option value="ativo">Ativo</option>
-              <option value="inativo">Inativo (não abre chamados)</option>
+              <option value="inativo">Inativo (contrato encerrado, sem acesso)</option>
             </select>
           </label>
         </div>

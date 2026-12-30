@@ -128,9 +128,10 @@ function PublicSiteSections() {
           </p>
           <p className="mt-3">
             Só a Aruá e as contas ligadas ao seu cadastro veem os seus chamados. Os dados ficam no
-            serviço Supabase, em servidores nos Estados Unidos, enquanto o atendimento contratado
-            durar ou até você pedir a exclusão, salvo o que a lei obrigar a guardar. Para manter a
-            sessão aberta, o seu navegador guarda um código de acesso, apagado quando você sai.
+            serviço Supabase, em servidores nos Estados Unidos, enquanto o contrato durar. Depois do
+            fim do contrato, o acesso é encerrado e apagamos esses dados em até 60 dias, ou antes,
+            se você pedir, salvo o que a lei obrigar a guardar. Para manter a sessão aberta, o seu
+            navegador guarda um código de acesso, apagado quando você sai.
           </p>
         </>
       )}

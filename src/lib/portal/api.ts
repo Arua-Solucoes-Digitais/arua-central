@@ -73,8 +73,17 @@ export type Client = {
   plan: Plan;
   status: "ativo" | "inativo";
   created_at: string;
+  inactive_since: string | null;
 };
-export type ClientInput = Omit<Client, "id" | "created_at">;
+export type ClientInput = Omit<Client, "id" | "created_at" | "inactive_since">;
+
+/** Prazo prometido na Política de Privacidade para apagar os dados depois do fim do contrato. */
+export const RETENTION_DAYS = 60;
+export function deleteBy(inactiveSince: string): Date {
+  const d = new Date(inactiveSince);
+  d.setDate(d.getDate() + RETENTION_DAYS);
+  return d;
+}
 
 export type Site = { id: string; client_id: string; name: string; url: string; monitored: boolean };
 export type SiteInput = Omit<Site, "id">;
@@ -339,7 +348,7 @@ export async function listClients(): Promise<Client[]> {
   return run<Client[]>(
     portal()
       .from("clients")
-      .select("id,name,contact_name,email,phone,plan,status,created_at")
+      .select("id,name,contact_name,email,phone,plan,status,created_at,inactive_since")
       .order("name"),
   );
 }

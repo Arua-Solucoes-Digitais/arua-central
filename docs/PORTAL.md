@@ -42,8 +42,8 @@ banco (`portal_role()`), para senha e para redes sociais; a tela só pede o cód
 Ordem para ligar (migração `20261230210000_portal_hardening.sql`):
 
 1. Publicar o site com a tela de segundo fator.
-2. O dono entra em `/painel`, cadastra o aplicativo e guarda a chave num lugar seguro.
-3. Só então aplicar a migração. Antes disso, o painel do dono ficaria vazio.
+2. Aplicar a migração logo em seguida.
+3. O dono entra em `/painel`, cadastra o aplicativo e guarda a chave num lugar seguro.
 4. Só depois ligar Google e Facebook.
 
 Perdeu o celular: digite a chave guardada em outro aplicativo. Sem a chave, remova o fator pela conta do Supabase
@@ -83,15 +83,19 @@ npx supabase db push --remote
 npx supabase config diff && npx supabase config push   # fecha o cadastro público e exige senha de 10+
 ```
 
-O teste faz 165 verificações (visitante, conta sem vínculo, cliente, cliente inativo, acesso retirado e dono com e
+O teste faz 172 verificações (visitante, conta sem vínculo, cliente, cliente inativo, acesso retirado e dono com e
 sem segundo fator) e confere o catálogo: toda tabela com RLS, nenhuma função aberta ao visitante além das três
 previstas. Os limites sob envios simultâneos são provados à parte, num PostgreSQL temporário de verdade
 (`npm run test:portal-race`; o PGlite atende uma conexão por vez e não reproduz corridas). Os dois rodam no CI.
 
 ## Decisões e limites
 
-- Cliente inativo (`status = 'inativo'`) continua entrando e lendo o histórico, mas não abre, responde nem encerra
-  chamados. Para cortar tudo, use “Retirar acesso”.
+- Cliente inativo (`status = 'inativo'`) = contrato encerrado: perde o acesso inteiro na hora; reativar devolve.
+- Prazo de guarda (decisão do dono, 30/12/2026): 60 dias depois do fim do contrato. O banco grava a data de saída e
+  a aba Clientes mostra até quando apagar. **Nada é apagado sozinho**: marque o cliente como inativo no dia em que o
+  contrato acabar; até a data mostrada, anote os e-mails em "Acesso do cliente", use "Apagar cliente" e apague essas
+  contas no Supabase (_Authentication → Users_). Contrato assinado, notas fiscais e comprovantes ficam fora deste
+  sistema e seguem prazos próprios (confirmar com o contador).
 - "24 horas": o sistema avisa o dono (fase 5); atender continua sendo uma decisão e uma promessa do dono.
 - LGPD: dados de clientes e mensagens ficam no Supabase (Estados Unidos hoje). A Política de
-  Privacidade já descreve isso; falta o dono definir um prazo de guarda depois do fim do contrato.
+  Privacidade já descreve isso, com o prazo de 60 dias. O contrato com o cliente precisa trazer o mesmo prazo.

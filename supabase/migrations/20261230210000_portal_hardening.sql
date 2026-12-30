@@ -1,6 +1,6 @@
 -- Correções da auditoria de 30/12/2026 (A-01 a A-04).
--- ANTES de aplicar: o site com a tela de segundo fator precisa estar no ar e o dono precisa ter cadastrado o
--- aplicativo autenticador em /painel. Depois desta migração, a conta de dono só funciona com o segundo fator.
+-- ANTES de aplicar: o site com a tela de segundo fator precisa estar no ar. Depois desta migração, a conta de
+-- dono só funciona com o aplicativo autenticador cadastrado em /painel.
 
 -- ---------------------------------------------------------------- A-02: acesso que pode ser retirado
 -- A linha fica marcada em vez de apagada: assim a pessoa não volta sozinha por claim_client_access().
@@ -10,19 +10,22 @@ alter table public.portal_users add constraint portal_users_owner_not_revoked
 
 -- ---------------------------------------------------------------- A-01: papel que vale na sessão atual
 -- O dono só é dono com o segundo fator confirmado nesta sessão (aal2). Vale para senha e para redes sociais.
--- Todas as regras e funções passam por aqui. Conta com acesso retirado não tem papel nem cliente.
+-- Todas as regras e funções passam por aqui. Acesso retirado ou cliente inativo: sem papel e sem cliente.
 create or replace function public.portal_role() returns text
 language sql stable security definer set search_path = ''
 as $$
   select p.role from public.portal_users p
    where p.id = auth.uid()
-     and p.revoked_at is null
-     and (p.role <> 'owner' or coalesce(auth.jwt()->>'aal', '') = 'aal2')
+     and case when p.role = 'owner' then coalesce(auth.jwt()->>'aal', '') = 'aal2'
+              else public.portal_client_id() is not null end
 $$;
 
 create or replace function public.portal_client_id() returns uuid
 language sql stable security definer set search_path = ''
-as $$ select p.client_id from public.portal_users p where p.id = auth.uid() and p.revoked_at is null $$;
+as $$
+  select p.client_id from public.portal_users p join public.clients c on c.id = p.client_id
+   where p.id = auth.uid() and p.revoked_at is null and c.status = 'ativo'
+$$;
 
 -- A tela precisa saber que a conta é do dono para pedir o segundo fator: aqui (e só aqui) o papel é devolvido
 -- sem exigir aal2. Saber o papel não dá acesso a nada.
@@ -46,7 +49,8 @@ begin
       on conflict (id) do nothing;
     end if;
   end if;
-  return (select p.role from public.portal_users p where p.id = auth.uid() and p.revoked_at is null);
+  return (select p.role from public.portal_users p
+           where p.id = auth.uid() and (p.role = 'owner' or public.portal_client_id() is not null));
 end;
 $$;
 
@@ -108,12 +112,29 @@ begin
 end;
 $$;
 
--- ---------------------------------------------------------------- A-03: cliente inativo só lê
-create function public.portal_client_active() returns boolean
-language sql stable security definer set search_path = ''
+-- ---------------------------------------------------------------- A-03: fim do contrato
+-- Cliente inativo perde o acesso inteiro (portal_role e portal_client_id acima); reativar devolve.
+-- A data de saída é gravada pelo banco e serve para cumprir o prazo de 60 dias para apagar os dados.
+alter table public.clients add column inactive_since timestamptz;
+update public.clients set inactive_since = now() where status = 'inativo';
+
+create function public.set_client_inactive_since() returns trigger
+language plpgsql set search_path = ''
 as $$
-  select exists (select 1 from public.clients c where c.id = public.portal_client_id() and c.status = 'ativo')
+begin
+  if new.status = 'ativo' then
+    new.inactive_since := null;
+  elsif tg_op = 'UPDATE' and old.status = 'inativo' then
+    new.inactive_since := old.inactive_since;
+  else
+    new.inactive_since := now();
+  end if;
+  return new;
+end;
 $$;
+revoke execute on function public.set_client_inactive_since() from public, anon, authenticated;
+create trigger clients_inactive_since before insert or update on public.clients
+  for each row execute function public.set_client_inactive_since();
 
 -- ---------------------------------------------------------------- A-04: limite de mensagens sem brecha
 -- A trava vem antes de tudo e é por cliente (ou por conta, no caso do dono): envios simultâneos entram em fila
@@ -131,9 +152,6 @@ declare
 begin
   if v_role is null then
     raise exception 'sem acesso' using errcode = '42501';
-  end if;
-  if v_role = 'client' and not public.portal_client_active() then
-    raise exception 'cadastro inativo' using errcode = '42501';
   end if;
   if char_length(v_body) not between 1 and 4000 then
     raise exception 'mensagem inválida' using errcode = '22023';
@@ -183,9 +201,6 @@ begin
   if v_role is null then
     raise exception 'sem acesso' using errcode = '42501';
   end if;
-  if v_role = 'client' and not public.portal_client_active() then
-    raise exception 'cadastro inativo' using errcode = '42501';
-  end if;
   if p_status is null or p_status not in ('aberto', 'em_andamento', 'aguardando_cliente', 'resolvido') then
     raise exception 'situação inválida' using errcode = '22023';
   end if;
@@ -205,7 +220,6 @@ begin
 end;
 $$;
 
-revoke all on function public.revoke_client_access(uuid), public.list_client_accounts(uuid),
-  public.portal_client_active() from public, anon;
-revoke all on function public.portal_client_active() from authenticated;
+revoke all on function public.revoke_client_access(uuid), public.list_client_accounts(uuid)
+  from public, anon;
 grant execute on function public.revoke_client_access(uuid), public.list_client_accounts(uuid) to authenticated;
