@@ -4,13 +4,13 @@ Visão: cada cliente entra com a própria conta, vê o estado do próprio site e
 o dono cadastra clientes e sites e atende os chamados. Banco: projeto Supabase da Aruá Central, **separado**
 das lojas dos clientes. Site público e painéis: aplicação estática na Cloudflare, falando com o Supabase.
 
-| Fase | Entrega                                                                       | Situação                                                |
-| ---- | ----------------------------------------------------------------------------- | ------------------------------------------------------- |
-| 1    | Banco, permissões e testes                                                    | Feita e aplicada no Supabase em 30/12/2026              |
-| 2    | Painel do dono (`/painel`): chamados, clientes, sites, comentários e contatos | Feita e no ar desde 30/12/2026                          |
-| 3    | Painel do cliente (`/painel`, conta de cliente): sites e chamados             | Feita; sem migração. O estado "no ar" depende da fase 4 |
-| 4    | Monitoramento: verificador agendado grava `site_checks`                       | A fazer                                                 |
-| 5    | Avisos ao dono (queda de site, chamado novo) por e-mail                       | A fazer                                                 |
+| Fase | Entrega                                                                                          | Situação                                                |
+| ---- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| 1    | Banco, permissões e testes                                                                       | Feita e aplicada no Supabase em 30/12/2026              |
+| 2    | Painel do dono (`/painel`): chamados, clientes, sites, comentários e contatos                    | Feita e no ar desde 30/12/2026                          |
+| 3    | Painel do cliente (`/painel`, conta de cliente): sites e chamados                                | Feita; sem migração. O estado "no ar" depende da fase 4 |
+| 4    | Monitoramento: verificador agendado grava `site_checks`                                          | A fazer                                                 |
+| 5    | Avisos ao dono por e-mail: chamado novo e resposta de cliente (queda de site entra com a fase 4) | Código pronto; falta ligar (ver "Avisos por e-mail")    |
 
 ## O que o banco garante
 
@@ -38,8 +38,8 @@ das lojas dos clientes. Site público e painéis: aplicação estática na Cloud
 
 - Mesmo endereço do dono (`/painel`); o papel da conta decide a tela. Código em `ClientPanel.tsx`.
 - O cliente vê os próprios sites, abre chamado, responde e encerra. Escrever num chamado resolvido o reabre.
-- **Ainda não há aviso automático de chamado novo (fase 5):** o dono precisa olhar o painel. Depois de abrir um
-  chamado, o cliente recebe um link para avisar pelo WhatsApp.
+- Depois de abrir um chamado, o cliente recebe um link para avisar pelo WhatsApp. O aviso automático ao dono está em
+  "Avisos por e-mail".
 - Conta com senha criada pela Aruá: troca a senha provisória no primeiro acesso. A troca é cobrada pela tela, não pelo
   banco. Google e Facebook não passam por isso.
 
@@ -49,6 +49,26 @@ das lojas dos clientes. Site público e painéis: aplicação estática na Cloud
 2. Com senha: crie a conta em _Authentication → Users_ ("Auto Confirm User" marcado) e ligue pelo e-mail em "Acesso do
    cliente". Com Google ou Facebook: basta o e-mail no cadastro, quando as redes estiverem ligadas.
 3. Envie o endereço `https://aruasolucoes.com.br/painel`.
+
+## Avisos por e-mail
+
+- Mensagem de cliente entra na fila `private.owner_notices` (só o número do chamado). O Worker `arua-avisos`
+  (`src/worker/owner-notices.ts`) roda a cada 5 minutos, manda um e-mail com cliente, assunto e urgência, e só então
+  apaga da fila. O texto da mensagem nunca vai no e-mail. Se o envio falhar, tenta de novo em 10 minutos; numa falha
+  entre enviar e confirmar, o mesmo aviso pode chegar duas vezes.
+- O Worker não tem a chave secreta do Supabase: usa a pública e uma chave só dele, da qual o banco guarda o hash.
+- Custo: zero enquanto o destino for um endereço verificado na conta da Cloudflare.
+- Falhas aparecem em Cloudflare → Workers → `arua-avisos` → Logs. **Ninguém é avisado se o próprio aviso parar.**
+
+Ligar (uma vez; cada passo muda algo externo e precisa da aprovação do dono):
+
+1. `npx wrangler email routing addresses create EMAIL-DO-DONO` e clicar no link de confirmação que chega.
+2. `npx wrangler email sending enable aruasolucoes.com.br`: cria registros de DNS só em `cf-bounce`; o MX nulo e o
+   SPF `-all` do domínio principal ficam como estão.
+3. `npx supabase db push --remote` (migração `20261230230000_owner_notices.sql`).
+4. Gerar a chave (`openssl rand -hex 32`), gravar o hash em `private.notice_key` e a chave no Worker.
+5. `npm run deploy:notices` e `npx wrangler secret put NOME --config deploy/cloudflare/owner-notices.jsonc` para
+   `SUPABASE_PUBLISHABLE_KEY`, `NOTICE_KEY` e `OWNER_EMAIL`. O e-mail do dono fica fora do Git (repositório público).
 
 ## Segundo fator do dono
 
@@ -102,9 +122,9 @@ npx supabase db push --remote
 npx supabase config diff && npx supabase config push   # fecha o cadastro público e exige senha de 10+
 ```
 
-O teste faz 172 verificações (visitante, conta sem vínculo, cliente, cliente inativo, acesso retirado e dono com e
-sem segundo fator) e confere o catálogo: toda tabela com RLS, nenhuma função aberta ao visitante além das três
-previstas. Os limites sob envios simultâneos são provados à parte, num PostgreSQL temporário de verdade
+O teste faz 186 verificações (visitante, conta sem vínculo, cliente, cliente inativo, acesso retirado e dono com e
+sem segundo fator) e confere o catálogo: toda tabela com RLS, nenhuma função aberta ao visitante além das previstas
+(nas funções da fila de avisos, a chave do Worker decide). Os limites sob envios simultâneos são provados à parte, num PostgreSQL temporário de verdade
 (`npm run test:portal-race`; o PGlite atende uma conexão por vez e não reproduz corridas). Os dois rodam no CI.
 
 ## Decisões e limites

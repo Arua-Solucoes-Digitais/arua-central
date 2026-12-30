@@ -118,7 +118,9 @@ function PublicSiteSections() {
             Vale para quem é cliente da Aruá e tem acesso liberado. Guardamos os dados do cadastro
             (nome, pessoa de contato, e-mail, telefone e plano), a conta de acesso, os endereços dos
             sites que cuidamos para você, os chamados e as mensagens trocadas neles, com data e
-            autor. Usamos esses dados para prestar o serviço e o suporte contratados.
+            autor. Usamos esses dados para prestar o serviço e o suporte contratados. Quando você
+            abre ou responde um chamado, a Aruá recebe um aviso por e-mail com o nome do cliente e o
+            assunto.
           </p>
           <p className="mt-3">
             Quando o acesso com Google ou Facebook estiver disponível e você escolher usá-lo,
