@@ -19,6 +19,7 @@ import {
 } from "@/lib/portal/api";
 import { aruaWhatsapp, whatsappLinkProps } from "@/lib/arua-whatsapp";
 import { ClientsTab } from "./ClientsTab";
+import { SecondFactor } from "./SecondFactor";
 import { CommentsTab, ContactsTab } from "./ModerationTabs";
 import { TicketsTab } from "./TicketsTab";
 import { messageOf } from "./use-load";
@@ -83,6 +84,13 @@ export function OwnerPanelPage() {
       </Shell>
     );
   }
+
+  if (session.step !== "ok")
+    return (
+      <Shell>
+        <SecondFactor step={session.step} onDone={refresh} onSignOut={out} />
+      </Shell>
+    );
 
   return (
     <div className="min-h-screen bg-secondary">

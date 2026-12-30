@@ -41,6 +41,9 @@ jobs:
       - name: Portal database permissions (local PostgreSQL, no real database)
         run: npm run test:portal-schema
 
+      - name: Portal limits under concurrency (temporary local PostgreSQL)
+        run: npm run test:portal-race
+
       - name: Build
         run: npm run build
 

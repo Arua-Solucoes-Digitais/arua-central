@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PORTAL_ENABLED } from "@/lib/portal/api";
 import { aruaWhatsapp, whatsappLinkProps } from "@/lib/arua-whatsapp";
 import { IS_PUBLIC_SITE } from "@/lib/demo-mode";
 import { CONTACT_STORAGE_ENABLED } from "@/lib/contact-store";
@@ -107,6 +108,30 @@ function PublicSiteSections() {
             publicação ao enviar e a Aruá aprova. Ficam no banco de dados do serviço Supabase, em
             servidores nos Estados Unidos. Para pedir a remoção do seu comentário, fale com a Aruá
             pelo WhatsApp.
+          </p>
+        </>
+      )}
+      {PORTAL_ENABLED && (
+        <>
+          <h2 className={heading}>Área do cliente</h2>
+          <p>
+            Vale para quem é cliente da Aruá e tem acesso liberado. Guardamos os dados do cadastro
+            (nome, pessoa de contato, e-mail, telefone e plano), a conta de acesso, os endereços dos
+            sites que cuidamos para você, os chamados e as mensagens trocadas neles, com data e
+            autor. Usamos esses dados para prestar o serviço e o suporte contratados.
+          </p>
+          <p className="mt-3">
+            Quando o acesso com Google ou Facebook estiver disponível e você escolher usá-lo,
+            recebemos dessa rede o seu nome, e-mail, foto de perfil e um identificador da conta,
+            apenas para confirmar quem você é. Não recebemos a sua senha nem publicamos nada em seu
+            nome. A rede escolhida fica sabendo que você entrou na Área do cliente.
+          </p>
+          <p className="mt-3">
+            Só a Aruá e as contas ligadas ao seu cadastro veem os seus chamados. Os dados ficam no
+            serviço Supabase, em servidores nos Estados Unidos, enquanto o contrato durar. Depois do
+            fim do contrato, o acesso é encerrado e apagamos esses dados em até 60 dias, ou antes,
+            se você pedir, salvo o que a lei obrigar a guardar. Para manter a sessão aberta, o seu
+            navegador guarda um código de acesso, apagado quando você sai.
           </p>
         </>
       )}

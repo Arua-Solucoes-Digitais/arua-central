@@ -25,7 +25,8 @@
     "demo:export-projects": "node scripts/demo-export-projects.ts",
     "property:import": "node scripts/import-property.ts",
     "typecheck": "tsc --noEmit",
-    "test:portal-schema": "node scripts/test-portal-schema.mjs"
+    "test:portal-schema": "node scripts/test-portal-schema.mjs",
+    "test:portal-race": "node scripts/test-portal-race.mjs"
   },
   "overrides": {
     "rolldown": "1.6.0"

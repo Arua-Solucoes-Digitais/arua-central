@@ -7,14 +7,16 @@ import { selectClass } from "@/components/admin/fields";
 import {
   LIMITS,
   PLANS,
-  countLinkedAccounts,
+  deleteBy,
   deleteClient,
   deleteSite,
   latestChecks,
   linkUser,
+  listAccounts,
   listClients,
   listSites,
   readNotes,
+  revokeAccount,
   saveClient,
   saveNotes,
   saveSite,
@@ -65,6 +67,7 @@ export function ClientsTab() {
                   <span className="text-sm text-muted-foreground">
                     {PLANS[c.plan]} · {c.status === "ativo" ? "Ativo" : "Inativo"}
                   </span>
+                  {c.inactive_since && <DeleteBy since={c.inactive_since} />}
                 </button>
               </li>
             ))}
@@ -95,6 +98,17 @@ export function ClientsTab() {
         <Empty>Escolha um cliente ou cadastre um novo.</Empty>
       )}
     </div>
+  );
+}
+
+function DeleteBy({ since }: { since: string }) {
+  const limit = deleteBy(since);
+  const late = limit < new Date();
+  return (
+    <span className={`block text-sm ${late ? "font-semibold text-destructive" : "text-primary"}`}>
+      {late ? "Prazo vencido: apagar os dados desde" : "Apagar os dados até"}{" "}
+      {limit.toLocaleDateString("pt-BR")}
+    </span>
   );
 }
 
@@ -135,7 +149,9 @@ function ClientEditor({
   async function remove() {
     if (!client || !onDeleted) return;
     if (
-      !window.confirm(`Apagar ${client.name}? Somem também os sites, verificações e chamados dele.`)
+      !window.confirm(
+        `Apagar ${client.name}? Somem também os sites, verificações e chamados dele. As contas de login (veja os e-mails em “Acesso do cliente”) precisam ser apagadas à parte, no Supabase: Authentication → Users.`,
+      )
     )
       return;
     try {
@@ -201,7 +217,7 @@ function ClientEditor({
               onChange={(e) => set("status", e.target.value as ClientInput["status"])}
             >
               <option value="ativo">Ativo</option>
-              <option value="inativo">Inativo (não abre chamados)</option>
+              <option value="inativo">Inativo (contrato encerrado, sem acesso)</option>
             </select>
           </label>
         </div>
@@ -383,32 +399,85 @@ function Sites({ clientId }: { clientId: string }) {
 }
 
 function Access({ clientId }: { clientId: string }) {
-  const linked = useLoad(() => countLinkedAccounts(clientId), clientId);
+  const accounts = useLoad(() => listAccounts(clientId), clientId);
   const [email, setEmail] = useState("");
   const [state, setState] = useState({ error: "", done: "" });
+
+  const act = (action: () => Promise<void>, done: string) =>
+    void action().then(
+      () => {
+        setState({ error: "", done });
+        accounts.reload();
+      },
+      (err: unknown) => setState({ error: messageOf(err), done: "" }),
+    );
+  const link = (address: string, done: string) =>
+    act(async () => {
+      await linkUser(address, clientId);
+      setEmail("");
+    }, done);
+
   return (
-    <form
-      className="grid gap-2 border-t border-border pt-5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void linkUser(email, clientId).then(
-          () => {
-            setState({ error: "", done: "Conta ligada a este cliente." });
-            setEmail("");
-            linked.reload();
-          },
-          (err: unknown) => setState({ error: messageOf(err), done: "" }),
-        );
-      }}
-    >
+    <div className="grid gap-3 border-t border-border pt-5">
       <h3 className="font-semibold text-primary">Acesso do cliente</h3>
+      {accounts.data?.length ? (
+        <ul className="grid gap-2">
+          {accounts.data.map((a) => (
+            <li
+              key={a.user_id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-secondary p-3 text-sm"
+            >
+              <span className="min-w-0">
+                <span className="block break-all font-medium text-primary">{a.email}</span>
+                <span className="text-muted-foreground">
+                  {a.revoked_at
+                    ? `Acesso retirado em ${when(a.revoked_at)}`
+                    : `Com acesso desde ${when(a.linked_at)}`}
+                </span>
+              </span>
+              {a.revoked_at ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => link(a.email, "Acesso devolvido.")}
+                >
+                  Devolver acesso
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    if (window.confirm(`Retirar o acesso de ${a.email}? Vale na hora.`))
+                      act(() => revokeAccount(a.user_id), "Acesso retirado.");
+                  }}
+                >
+                  Retirar acesso
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        !accounts.loading &&
+        !accounts.error && (
+          <p className="text-sm text-muted-foreground">Nenhuma conta com acesso.</p>
+        )
+      )}
       <p className="text-sm text-muted-foreground">
-        {linked.data ? `${linked.data} conta(s) com acesso. ` : "Nenhuma conta com acesso. "}
         Com o e-mail preenchido no cadastro acima, o cliente entra sozinho com Google ou Facebook.
-        Para login com senha, crie a conta no Supabase (Authentication → Users) e ligue pelo e-mail
-        aqui.
+        Trocar esse e-mail não tira o acesso de quem já entrou: use “Retirar acesso”. Para login com
+        senha, crie a conta no Supabase (Authentication → Users) e ligue pelo e-mail aqui.
       </p>
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <form
+        className="flex flex-col gap-2 sm:flex-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          link(email, "Conta ligada a este cliente.");
+        }}
+      >
         <Label htmlFor="acesso-email" className="sr-only">
           E-mail da conta do cliente
         </Label>
@@ -422,8 +491,8 @@ function Access({ clientId }: { clientId: string }) {
         <Button type="submit" variant="outline" disabled={!email.trim()}>
           Ligar conta
         </Button>
-      </div>
-      <Feedback error={state.error} done={state.done} />
-    </form>
+      </form>
+      <Feedback error={state.error || accounts.error} done={state.done} />
+    </div>
   );
 }
