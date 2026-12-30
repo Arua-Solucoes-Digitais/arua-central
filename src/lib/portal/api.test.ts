@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { clientProblem, friendly, siteProblem, whatsappNumber, type ClientInput } from "./api";
+import {
+  clientProblem,
+  friendly,
+  returnProblem,
+  siteProblem,
+  whatsappNumber,
+  type ClientInput,
+} from "./api";
 
 const client: ClientInput = {
   name: "Loja Exemplo",
@@ -52,5 +59,23 @@ describe("mensagens de erro", () => {
   it("não repassa detalhe técnico de erro desconhecido", () => {
     expect(friendly({ code: "XX000", message: "relation secreta" })).not.toContain("secreta");
     expect(friendly(null)).toMatch(/Tente de novo/);
+  });
+});
+
+describe("volta do login social", () => {
+  const at = (q: string) => returnProblem(`https://aruasolucoes.com.br/painel/${q}`);
+  it("explica recusa e cancelamento", () => {
+    expect(at("")).toBeNull();
+    expect(at("?code=abc")).toBeNull();
+    expect(at("?error=access_denied")).toBe("Login cancelado.");
+    expect(
+      at("?error=server_error&error_code=x&error_description=cadastro_nao_autorizado"),
+    ).toMatch(/ainda não tem acesso/);
+    expect(at("#error=server_error&error_description=cadastro_nao_autorizado")).toMatch(
+      /ainda não tem acesso/,
+    );
+  });
+  it("não mostra texto vindo da URL", () => {
+    expect(at("?error=x&error_description=Ligue+para+0800")).not.toContain("0800");
   });
 });
