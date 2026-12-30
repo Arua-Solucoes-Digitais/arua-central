@@ -62,11 +62,13 @@ export function SwipeRow({
   }
 
   return (
-    <div role="region" aria-roledescription="carrossel" aria-label={label}>
+    <div role="group" aria-roledescription="carrossel" aria-label={label}>
       <div ref={listRef}>
         <RevealList
           as={as}
-          className={`relative -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain scroll-px-4 px-4 pb-4 pt-1 [scrollbar-width:none] md:mx-0 md:grid md:gap-6 md:overflow-visible md:px-0 md:pb-0 md:pt-0 [&::-webkit-scrollbar]:hidden ${desktop}`}
+          // No celular a lista rola para o lado: precisa receber foco para rolar pelo teclado.
+          tabIndex={0}
+          className={`relative -mx-4 flex rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain scroll-px-4 px-4 pb-4 pt-1 [scrollbar-width:none] md:mx-0 md:grid md:gap-6 md:overflow-visible md:px-0 md:pb-0 md:pt-0 [&::-webkit-scrollbar]:hidden ${desktop}`}
         >
           {children}
         </RevealList>
@@ -80,7 +82,7 @@ export function SwipeRow({
               onClick={() => goTo(i)}
               aria-label={`Mostrar item ${i + 1} de ${count}`}
               aria-current={i === active ? "true" : undefined}
-              className="flex h-8 w-8 items-center justify-center"
+              className="flex h-11 w-10 items-center justify-center"
             >
               <span
                 aria-hidden="true"

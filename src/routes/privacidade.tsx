@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { contactInfo } from "@/content/site";
+import { aruaWhatsapp, whatsappLinkProps } from "@/lib/arua-whatsapp";
 import { IS_PUBLIC_SITE } from "@/lib/demo-mode";
 import { CONTACT_STORAGE_ENABLED } from "@/lib/contact-store";
 import { SiteHeader, SiteFooter } from "@/components/site/SiteHeader";
@@ -98,6 +98,18 @@ function PublicSiteSections() {
           enviar para responder ao seu contato. Não vendemos esses dados.
         </p>
       )}
+      {CONTACT_STORAGE_ENABLED && (
+        <>
+          <h2 className={heading}>Comentários</h2>
+          <p>
+            Se você deixar um comentário, guardamos seu nome, o nome da sua empresa (se informar) e
+            o texto, com a data do envio. Eles só aparecem no site depois que você autoriza a
+            publicação ao enviar e a Aruá aprova. Ficam no banco de dados do serviço Supabase, em
+            servidores nos Estados Unidos. Para pedir a remoção do seu comentário, fale com a Aruá
+            pelo WhatsApp.
+          </p>
+        </>
+      )}
       <h2 className={heading}>Visitas</h2>
       <p>
         O site não usa cookies nem faz medição própria de visitas. A hospedagem (Cloudflare) trata
@@ -109,12 +121,7 @@ function PublicSiteSections() {
       <h2 className={heading}>Seus direitos</h2>
       <p>
         Para pedir acesso, correção ou exclusão dos seus dados, fale com a Aruá pelo{" "}
-        <a
-          className="text-primary underline"
-          href={`https://wa.me/${contactInfo.whatsapp}`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
+        <a className="text-primary underline" href={aruaWhatsapp()} {...whatsappLinkProps}>
           WhatsApp
         </a>
         .

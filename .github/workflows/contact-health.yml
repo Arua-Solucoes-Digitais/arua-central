@@ -1,0 +1,33 @@
+name: Banco do site (verificação)
+
+# Confere todo dia se o banco do site (contatos e comentários) responde. Projetos gratuitos do Supabase são
+# pausados quando ficam sem uso, e aí o site deixa de salvar sem avisar ninguém. Esta chamada também conta
+# como uso. Se falhar, o GitHub avisa por e-mail. Ela envia consent=false de propósito: a função recusa
+# antes de gravar qualquer coisa.
+on:
+  schedule:
+    - cron: "17 11 * * *" # 08:17 em Brasília
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    name: O banco responde
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Chamar a função de contato com um envio recusado
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "Faltam as variáveis do repositório SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY"; exit 1
+          fi
+          code=$(curl -sS -m 30 --retry 3 --retry-delay 10 -o body.json -w '%{http_code}' \
+            -X POST "$SUPABASE_URL/rest/v1/rpc/submit_contact" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H "Content-Type: application/json" \
+            -d '{"p_topic":"outro","p_name":"verificacao","p_phone":"0000000000","p_consent":false}')
+          echo "resposta: $code $(cat body.json)"
+          test "$code" = "400" && grep -q '"22023"' body.json

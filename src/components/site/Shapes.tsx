@@ -1,4 +1,4 @@
-import logoSymbol from "@/assets/arua_logo_symbol.png";
+import logoSymbol from "@/assets/arua_logo_symbol.webp";
 
 // Ondas suaves de fundo, como na apresentação de marca.
 export function SoftWaves() {

@@ -36,8 +36,11 @@ function PortfolioPage() {
 
   return (
     <PageShell title={portfolio.title} intro={portfolio.intro}>
-      <section aria-label="Projetos" className="py-12 md:py-20">
+      <section aria-labelledby="portfolio-projetos" className="py-12 md:py-20">
         <div className="mx-auto max-w-6xl px-4">
+          <h2 id="portfolio-projetos" className="sr-only">
+            Projetos
+          </h2>
           {categories.length > 1 && (
             <div
               role="group"

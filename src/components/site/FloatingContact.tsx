@@ -4,9 +4,9 @@ import { useLocation } from "@tanstack/react-router";
 import { AnimatePresence, m } from "motion/react";
 import { MessageCircle } from "lucide-react";
 import { useEffect, useState } from "react";
-import { contactInfo, floatingContact } from "@/content/site";
+import { floatingContact } from "@/content/site";
+import { HAS_WHATSAPP, aruaWhatsapp } from "@/lib/arua-whatsapp";
 import { withBase } from "@/lib/paths";
-import { buildWhatsappUrl } from "@/lib/whatsapp";
 import { EASE_OUT } from "./Motion";
 
 const SHOW_AFTER_PX = 560;
@@ -34,10 +34,9 @@ export function FloatingContact() {
     return () => observer.disconnect();
   }, [isHome]);
 
-  const whatsapp = contactInfo.whatsapp.replace(/\D/g, "");
-  const link = whatsapp
+  const link = HAS_WHATSAPP
     ? {
-        href: buildWhatsappUrl(whatsapp, floatingContact.whatsappMessage),
+        href: aruaWhatsapp(),
         label: floatingContact.whatsappLabel,
         external: true,
       }

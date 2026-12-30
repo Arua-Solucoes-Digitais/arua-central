@@ -13,18 +13,22 @@ export const COMING_SOON = "Em breve";
 export const navigation = {
   menuLabel: "Abrir menu",
   title: "Menu",
+  // Menu do topo: só o essencial, para o visitante focar na ação principal.
   items: [
-    { href: "/", label: "Início" },
-    { href: "/servicos", label: "Serviços" },
+    { href: "/#projetos", label: "Produtos" },
     { href: "/planos", label: "Planos" },
-    { href: "/aplicacoes", label: "Aplicações personalizadas" },
     { href: "/portfolio", label: "Portfólio" },
-    { href: "/suporte", label: "Suporte" },
+  ],
+  // Links secundários, no rodapé.
+  footer: [
+    { href: "/servicos", label: "Serviços" },
+    { href: "/aplicacoes", label: "Aplicações personalizadas" },
     { href: "/area-do-cliente", label: "Área do cliente" },
-    { href: "/#contato", label: "Contato" },
+    { href: "/suporte", label: "Suporte" },
+    { href: "/privacidade", label: "Política de Privacidade" },
   ],
   restricted: "Área restrita",
-  cta: "Solicitar orçamento",
+  cta: "Falar no WhatsApp",
 };
 
 // Botão flutuante de contato (aparece depois de rolar a página e some perto do formulário).
@@ -33,6 +37,19 @@ export const floatingContact = {
   whatsappLabel: "Conversar no WhatsApp",
   whatsappMessage: "Olá! Vim pelo site da Aruá e quero conversar sobre um projeto.",
   quoteLabel: "Pedir orçamento",
+};
+
+// Mensagens que já vão escritas no WhatsApp, conforme o botão clicado. O link é montado em
+// src/lib/arua-whatsapp.ts, com o número de contactInfo.
+export const whatsappMessages = {
+  general: "Olá! Vim pelo site da Aruá e quero conversar sobre um projeto.",
+  hero: "Olá! Vim pelo site da Aruá e quero uma solução para o meu negócio.",
+  plan: (name: string) => `Olá! Vim pelo site da Aruá e tenho interesse no plano ${name}.`,
+  project: (title: string) => `Olá! Vi "${title}" no site da Aruá e quero uma solução parecida.`,
+  segment: (audience: string) =>
+    `Olá! Vim pelo site da Aruá. Tenho ${audience.toLowerCase()} e quero uma solução parecida.`,
+  comment: "Olá! Sou cliente da Aruá e quero deixar um comentário.",
+  closing: "Olá! Vim pelo site da Aruá e quero conversar sobre o meu negócio.",
 };
 
 export const brand = {
@@ -52,27 +69,43 @@ export const contactInfo = {
   hours: "", // A DEFINIR: exemplo "Segunda a sexta, das 9h às 18h"
 };
 
-// Faixa escura com os valores da marca (vindos da apresentação de marca).
+// Faixa escura com os diferenciais, na linguagem de quem vende: dor e bolso do comerciante local.
 export const values = {
   title: "Transformando ideias",
   titleHighlight: "em soluções reais.",
-  text: "Aruá é uma marca de tecnologia brasileira, criada para desenvolver soluções digitais, com foco em inovação, segurança e performance.",
+  text: "Sites, catálogos e pedidos pelo WhatsApp para o comércio local. Você fala direto com quem desenvolve.",
   items: [
-    { icon: "shield", title: "Segurança", subtitle: "em primeiro lugar" },
-    { icon: "rocket", title: "Inovação", subtitle: "contínua" },
-    { icon: "handshake", title: "Parceria", subtitle: "de verdade" },
-    { icon: "gem", title: "Qualidade", subtitle: "em cada detalhe" },
+    {
+      icon: "percent",
+      title: "Sem taxas por venda",
+      text: "O lucro é seu, sem comissões de aplicativos de terceiros. A Aruá não cobra percentual dos seus pedidos.",
+    },
+    {
+      icon: "zap",
+      title: "Entrega ágil em dias",
+      text: "Seu sistema ou site no ar rapidamente, sem esperar meses por agências tradicionais.",
+    },
+    {
+      icon: "whatsapp",
+      title: "Pedido pronto no WhatsApp",
+      text: "Seu cliente escolhe os itens no catálogo e o pedido chega organizado para você.",
+    },
+    {
+      icon: "support",
+      title: "Suporte humano direto",
+      text: "Atendimento rápido com quem realmente desenvolveu a sua solução.",
+    },
   ],
 };
 
 export const hero = {
   // Marca em destaque acima do título: "Aruá" + o que a empresa entrega.
   eyebrow: { brand: "Aruá", highlight: "Soluções Digitais" },
-  title: "Seu negócio fácil de encontrar e fácil de comprar.",
+  title: "Seu negócio com um sistema próprio para vender.",
   subtitle:
-    "Sites, catálogos com pedido pelo WhatsApp e redes sociais para o comércio local. Você fala direto com quem desenvolve.",
-  primaryCta: "Falar com a Aruá",
-  secondaryCta: "Ver demonstrações",
+    "Tenha seu site ou catálogo digital, receba pedidos organizados pelo WhatsApp e fortaleça a presença do seu negócio com suporte humano direto.",
+  primaryCta: "Quero uma solução para meu negócio",
+  secondaryCta: "Conhecer os produtos",
 };
 
 export const pains = {
@@ -132,6 +165,84 @@ export const services: { title: string; intro: string; more: string; groups: Ser
   ],
 };
 
+// Produtos na página inicial, pelo tipo de negócio. Cada um tem um exemplo real funcionando.
+// Os produtos cadastrados na Área restrita continuam no Portfólio.
+export const segments = {
+  title: "Produtos Aruá",
+  intro: "Escolha pelo seu tipo de negócio e veja um exemplo funcionando antes de conversar.",
+  problemLabel: "O problema",
+  solutionLabel: "A solução",
+  cta: "Quero uma solução parecida",
+  items: [
+    {
+      id: "lojas",
+      audience: "Loja de roupas ou comércio local",
+      product: "Aruá E-commerce",
+      problem: "Vender só por mensagem deixa os pedidos soltos, sem catálogo e sem preço claro.",
+      solution:
+        "Catálogo com sacola: o cliente escolhe as peças e o pedido chega pronto no seu WhatsApp, com painel para você editar preços e estoque.",
+      image: "/produtos/loja.webp",
+      imageAlt: "Vitrine de demonstração de uma loja de joias em prata",
+      examples: [
+        {
+          label: "Ver exemplo de loja",
+          href: "https://arua-street98-demo.aruasolucoes.workers.dev/",
+        },
+      ],
+    },
+    {
+      id: "restaurantes",
+      audience: "Restaurante ou lanchonete",
+      product: "Site com cardápio e pedido online",
+      problem:
+        "O cliente não acha o cardápio e os pedidos chegam espalhados entre WhatsApp e telefone.",
+      solution:
+        "Página com cardápio em destaque e um caminho direto para o pedido. O Tlim, nossa central de pedidos, está em desenvolvimento.",
+      image: "/produtos/restaurante.webp",
+      imageAlt: "Página de exemplo de uma hamburgueria com o cardápio em destaque",
+      examples: [
+        { label: "Ver exemplo de restaurante", href: "/exemplos/restaurante" },
+        { label: "Conhecer o Tlim", href: "/demonstracoes/tlim" },
+      ],
+    },
+    {
+      id: "hospedagens",
+      audience: "Pousada ou hospedagem",
+      product: "Site para hospedagem",
+      problem: "Os pedidos de reserva chegam soltos, sem datas, número de hóspedes ou acomodação.",
+      solution:
+        "Página da hospedagem com pedido de reserva completo, que chega pronto no seu WhatsApp para você responder.",
+      image: "/produtos/hospedagem.webp",
+      imageAlt: "Página de exemplo de uma pousada com o formulário de pedido de reserva",
+      examples: [{ label: "Ver exemplo de pousada", href: "/exemplos/pousada" }],
+    },
+  ],
+  allCta: "Ver todo o portfólio",
+};
+
+// Informações extras dos cards do Portfólio, pelo endereço (slug) do projeto cadastrado no painel.
+// Projeto sem entrada aqui aparece só com o que veio do painel.
+export const projectDetails: Record<
+  string,
+  { audience: string; image?: string; imageAlt?: string }
+> = {
+  tlim: {
+    audience: "Restaurantes, lanchonetes e delivery",
+    image: "/produtos/tlim.webp",
+    imageAlt: "Tela de demonstração do Tlim com o cardápio online",
+  },
+  "arua-site-restaurante": {
+    audience: "Restaurantes e lanchonetes",
+    image: "/produtos/restaurante.webp",
+    imageAlt: "Página de exemplo de uma hamburgueria",
+  },
+  "arua-ecommerce": {
+    audience: "Lojas de roupas e comércio local",
+    image: "/produtos/loja.webp",
+    imageAlt: "Vitrine de demonstração de uma loja de joias em prata",
+  },
+};
+
 // Os projetos em si são cadastrados na Área restrita (/admin), não aqui.
 export const baseProjects = {
   title: "Produtos Aruá",
@@ -139,6 +250,8 @@ export const baseProjects = {
   demoCta: "Ver demonstração",
   liveCta: "Abrir sistema ao vivo",
   detailsCta: "Conhecer o projeto",
+  similarCta: "Quero uma solução parecida",
+  audienceLabel: "Para",
   allCta: "Ver todo o portfólio",
   empty: "Em breve, novos projetos por aqui.",
   page: {
@@ -175,6 +288,7 @@ export const plans: {
   note: string;
   more: string;
   cta: string;
+  ctaNote: string;
   items: Plan[];
   comparison: { title: string; rows: { label: string; plans: boolean[] }[] };
 } = {
@@ -184,6 +298,7 @@ export const plans: {
   note: "A implantação é paga uma vez. Verba de anúncios, domínio e integrações são à parte. A quantidade de publicações e de sessões é definida na proposta.",
   more: "Comparar planos",
   cta: "Quero este plano",
+  ctaNote: "Abre o WhatsApp com o plano escolhido na mensagem.",
   items: [
     {
       id: "essencial",
@@ -193,10 +308,10 @@ export const plans: {
       period: "/mês",
       summary: "Para organizar o pedido e estar na internet com um caminho direto para o WhatsApp.",
       includes: [
-        "Página própria com botão de pedido pelo WhatsApp",
-        "Hospedagem com conexão segura (HTTPS)",
-        "Atualizações e correções",
-        "Suporte por WhatsApp",
+        "Site ou catálogo próprio no ar",
+        "Pedidos ilimitados direto no WhatsApp",
+        "Hospedagem, segurança e suporte inclusos",
+        "Painel simples para editar preços e itens",
       ],
     },
     {
@@ -207,10 +322,10 @@ export const plans: {
       period: "/mês",
       summary: "Para quem, além de receber pedidos, precisa aparecer.",
       includes: [
-        "Tudo do Essencial",
-        "Gestão das redes sociais",
-        "Produção de conteúdo",
-        "Resumo mensal",
+        "Tudo do plano Essencial",
+        "Gestão estratégica de Instagram e Facebook",
+        "Calendário de postagens para atrair clientes locais",
+        "Relatório mensal de resultados",
       ],
     },
     {
@@ -221,23 +336,26 @@ export const plans: {
       period: "/mês",
       summary: "Conteúdo com fotos e vídeos próprios e relatório para acompanhar.",
       includes: [
-        "Tudo do Negócio + Redes",
-        "Fotos e vídeos do seu negócio",
-        "Reels e edição",
-        "Relatório mensal",
+        "Tudo do plano Negócio + Redes",
+        "Produção de fotos e vídeos profissionais no local",
+        "Campanhas e criativos focados em vendas",
+        "Acompanhamento prioritário",
       ],
     },
   ],
   comparison: {
     title: "Comparativo de planos",
     rows: [
-      { label: "Página própria com pedido pelo WhatsApp", plans: [true, true, true] },
-      { label: "Hospedagem, atualizações e correções", plans: [true, true, true] },
-      { label: "Suporte por WhatsApp", plans: [true, true, true] },
-      { label: "Gestão das redes sociais e conteúdo", plans: [false, true, true] },
-      { label: "Resumo mensal", plans: [false, true, true] },
-      { label: "Fotos, vídeos e reels", plans: [false, false, true] },
-      { label: "Relatório mensal", plans: [false, false, true] },
+      { label: "Site ou catálogo próprio no ar", plans: [true, true, true] },
+      { label: "Pedidos ilimitados direto no WhatsApp", plans: [true, true, true] },
+      { label: "Hospedagem, segurança e suporte", plans: [true, true, true] },
+      { label: "Painel simples para editar preços e itens", plans: [true, true, true] },
+      { label: "Gestão de Instagram e Facebook", plans: [false, true, true] },
+      { label: "Calendário de postagens", plans: [false, true, true] },
+      { label: "Relatório mensal de resultados", plans: [false, true, true] },
+      { label: "Fotos e vídeos profissionais no local", plans: [false, false, true] },
+      { label: "Campanhas e criativos focados em vendas", plans: [false, false, true] },
+      { label: "Acompanhamento prioritário", plans: [false, false, true] },
     ],
   },
 };
@@ -266,12 +384,37 @@ export const pricing = {
   ],
 };
 
-export const faq: { title: string; items: { q: string; a: string }[] } = {
+export const faq: {
+  title: string;
+  more: string;
+  items: { q: string; a: string }[];
+} = {
   title: "Perguntas frequentes",
+  more: "Mais perguntas",
   items: [
     {
       q: "Quanto tempo leva para meu site ficar pronto?",
       a: "Depende do tamanho do projeto. O prazo vai por escrito na proposta, antes de você aprovar.",
+    },
+    {
+      q: "Eu consigo editar meus produtos e preços?",
+      a: "Sim. Os planos incluem um painel simples para você editar preços e itens do seu site ou catálogo.",
+    },
+    {
+      q: "A hospedagem e o domínio estão incluídos?",
+      a: "A hospedagem está incluída em todos os planos. O domínio (o endereço, como seunegocio.com.br) é contratado à parte.",
+    },
+    {
+      q: "Existe taxa por venda ou outro custo?",
+      a: "A Aruá não cobra comissão sobre as suas vendas: você paga a implantação, uma vez, e a mensalidade do plano. Ficam à parte o domínio, a verba de anúncios e integrações especiais. Se você cobrar por maquininha ou link de pagamento, as taxas são as do seu banco ou provedor.",
+    },
+    {
+      q: "Como funciona o suporte?",
+      a: "Pelo WhatsApp, direto com quem desenvolveu a sua solução.",
+    },
+    {
+      q: "Posso mudar de plano depois?",
+      a: "Pode. Você muda de plano quando o momento do seu negócio pedir.",
     },
     {
       q: "Emite nota fiscal ou substitui meu caixa?",
@@ -286,12 +429,12 @@ export const faq: { title: string; items: { q: string; a: string }[] } = {
       a: "Ainda não. O que está no site é uma demonstração, com restaurante fictício e dados simulados.",
     },
     {
-      q: "O valor do plano inclui a criação do site?",
-      a: "Os planos cobrem manter, atualizar e divulgar. A criação de site ou aplicação sob medida é orçada à parte.", // A CONFERIR
+      q: "O que a implantação inclui?",
+      a: "A implantação, paga uma vez, coloca o seu site ou catálogo no ar. Sistemas sob medida são orçados à parte.",
     },
     {
       q: "A verba dos anúncios está incluída?",
-      a: "Não. A Aruá cuida das campanhas; o valor investido nos anúncios é pago direto à plataforma, como Meta ou Google.", // A CONFERIR
+      a: "Não. A Aruá cuida das campanhas; o valor investido nos anúncios é pago direto à plataforma, como Meta ou Google.",
     },
     {
       q: "Meus dados e os dos meus clientes ficam seguros?",
@@ -299,7 +442,7 @@ export const faq: { title: string; items: { q: string; a: string }[] } = {
     },
     {
       q: "Posso ver um sistema da Aruá funcionando antes de contratar?",
-      a: "Pode. No portfólio há demonstrações que você abre no celular, no tablet ou no computador.",
+      a: "Pode. Nos produtos e no portfólio há demonstrações que você abre no celular, no tablet ou no computador.",
     },
   ],
 };
@@ -484,13 +627,51 @@ export const support = {
 };
 
 export const testimonials = {
-  title: "Depoimentos",
-  intro: "Quem já trabalha com a Aruá.",
+  title: "Quem já vende melhor com a Aruá",
+  intro: "O que dizem os clientes.",
 };
 
+// MODELOS de depoimento, para ver o layout e combinar o texto com cada cliente.
+// NÃO são depoimentos reais: no site público só aparecem os que tiverem confirmed: true, e isso só deve
+// ser marcado depois de o cliente confirmar o texto e o nome e autorizar por escrito (ver AGENTS.md).
+// Depoimentos reais autorizados, cadastrados na Área restrita, têm prioridade e aparecem no lugar destes.
+export const testimonialTemplates: {
+  id: string;
+  quote: string;
+  author: string;
+  role: string;
+  confirmed: boolean;
+}[] = [
+  {
+    id: "modelo-comercio",
+    quote:
+      "Meus clientes passaram a escolher as peças no catálogo e o pedido chega pronto no WhatsApp. Acabou a conversa de “qual o preço?”.",
+    author: "[Nome do cliente]",
+    role: "[Nome da loja] · loja de roupas",
+    confirmed: false,
+  },
+  {
+    id: "modelo-restaurante",
+    quote:
+      "O cardápio online organizou os pedidos aqui no restaurante, e quando preciso de alguma coisa falo direto com quem mexeu no sistema.",
+    author: "[Nome do cliente]",
+    role: "[Nome do restaurante] · restaurante",
+    confirmed: false,
+  },
+  {
+    id: "modelo-hospedagem",
+    quote:
+      "As solicitações de reserva chegam com datas, número de hóspedes e acomodação. Ficou muito mais fácil responder.",
+    author: "[Nome do cliente]",
+    role: "[Nome da pousada] · hospedagem",
+    confirmed: false,
+  },
+];
+
 export const contact = {
-  title: "Contato",
-  intro: "Conte o que você precisa.",
+  title: "Vamos conversar sobre o seu negócio?",
+  intro: "Conte como você vende hoje. A conversa é pelo WhatsApp, direto com quem desenvolve.",
+  closingCta: "Falar no WhatsApp agora",
   whatsappCta: "Enviar pelo WhatsApp",
   whatsappNote:
     "O site não guarda esses dados: eles vão na mensagem que você envia pelo WhatsApp. Veja a",
