@@ -26,7 +26,7 @@ arquivos do Worker `arua-central`. Não há servidor nem banco: o contato abre o
 - Publicação automática (Workers Builds): a configuração é o `wrangler.jsonc` da raiz, que gera o site antes
   de enviar. A versão do Node vem do `.nvmrc`. Um merge na `main` pode publicar no domínio: **fazer o merge
   equivale a publicar**. Se a conta do deploy mudar, apague `node_modules/.cache/wrangler/`.
-- **Contatos do site:** o build precisa de `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` e `VITE_TURNSTILE_SITEKEY`. No
+- **Contatos do site:** o build precisa de `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`. No
   computador, no `.env.local` (fora do Git). Na publicação automática, em Worker → Settings → Build →
   _Variables and secrets_. **Sem elas o site sai sem a opção de guardar o contato** (o WhatsApp continua).
   Nunca use a chave secreta (`sb_secret_…` ou `service_role`).

@@ -76,9 +76,8 @@ Pedidos são apagados 60 dias depois de feitos, pela rotina do Worker. Se o Work
 Para ligar (cada passo muda algo externo e precisa da aprovação do dono):
 
 1. Criar o widget do Turnstile para `aruasolucoes.com.br` e `www.aruasolucoes.com.br`.
-2. Gravar `TURNSTILE_SECRET` nos segredos das funções do Supabase, pela entrada padrão, nunca em argumento ou arquivo.
-3. Gravar a chave pública `VITE_TURNSTILE_SITEKEY` nas variáveis de build da Cloudflare. Sem ela, o site volta a usar só
-   o WhatsApp e não mostra os formulários.
+2. Gravar `TURNSTILE_SECRET` nos segredos das funções do Supabase, por arquivo temporário em memória, nunca em argumento nem em arquivo no disco.
+3. Pôr a chave pública do widget em `src/lib/public-forms.ts`.
 4. `npx supabase functions deploy public-forms` e `npm run deploy:notices` (o Worker precisa conhecer o aviso novo).
 5. `npx supabase db push --remote` e publicar o site logo em seguida. Entre os dois, o site antigo não consegue guardar
    contatos nem comentários; o WhatsApp segue normal.
