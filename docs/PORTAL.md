@@ -6,8 +6,8 @@ das lojas dos clientes. Site público e painéis: aplicação estática na Cloud
 
 | Fase | Entrega | Situação |
 |---|---|---|
-| 1 | Banco, permissões e testes | Feita (migração `*_client_portal.sql`); falta aplicar no Supabase |
-| 2 | Painel do dono: clientes, sites, chamados | A fazer |
+| 1 | Banco, permissões e testes | Feita e aplicada no Supabase em 30/12/2026 |
+| 2 | Painel do dono (`/painel`): chamados, clientes, sites, comentários e contatos | Feita; depende da migração `*_owner_moderation.sql` |
 | 3 | Painel do cliente: estado do site, chamados | A fazer |
 | 4 | Monitoramento: verificador agendado grava `site_checks` | A fazer |
 | 5 | Avisos ao dono (queda de site, chamado novo) por e-mail | A fazer |
@@ -21,6 +21,13 @@ das lojas dos clientes. Site público e painéis: aplicação estática na Cloud
 - Limites: 5 chamados por hora e 20 por dia por cliente; 60 mensagens por hora por conta.
 - Contas de login: o dono cria em *Authentication → Users* e liga a um cliente com `link_client_user()`.
 - `site_checks` só será escrito pelo verificador (fase 4), nunca por clientes.
+
+## Painel do dono (`/painel`)
+- Código em `src/components/portal/` e `src/lib/portal/api.ts`. Só a chave pública vai ao navegador; o acesso é
+  decidido pelo banco. A página não aparece em buscadores.
+- O dono lê comentários e contatos, muda só a situação e pode apagar (pedidos de exclusão). Ninguém altera o
+  texto enviado pelas pessoas. Comentário só vai ao site depois de aprovado.
+- Contas de clientes ainda são criadas no painel do Supabase; o painel da Aruá só liga a conta ao cliente.
 
 ## Primeiro dono (uma vez, depois de aplicar a migração)
 1. No painel do Supabase: *Authentication → Users → Add user*, com o seu e-mail e uma senha forte
@@ -38,7 +45,7 @@ npx supabase db push --remote --dry-run
 npx supabase db push --remote
 npx supabase config diff && npx supabase config push   # fecha o cadastro público e exige senha de 10+
 ```
-O teste faz 87 verificações (visitante, conta sem vínculo, cliente, cliente inativo e dono). Para provar que
+O teste faz 103 verificações (visitante, conta sem vínculo, cliente, cliente inativo e dono). Para provar que
 ele pega erros, rode-o com uma cópia da migração quebrada de propósito (`node scripts/test-portal-schema.mjs
 caminho.sql`): trocar a regra de leitura de `clients` por `true`, deixar as funções abertas ao visitante ou
 tirar a checagem de dono de `post_message` precisam fazê-lo reprovar. As três foram conferidas em 26/12/2026.

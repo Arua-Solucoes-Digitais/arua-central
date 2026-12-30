@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AplicacoesRouteImport } from './routes/aplicacoes'
 import { Route as AreaDoClienteRouteImport } from './routes/area-do-cliente'
+import { Route as PainelRouteImport } from './routes/painel'
 import { Route as PlanosRouteImport } from './routes/planos'
 import { Route as PortfolioRouteImport } from './routes/portfolio'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
@@ -48,6 +49,11 @@ const AplicacoesRoute = AplicacoesRouteImport.update({
 const AreaDoClienteRoute = AreaDoClienteRouteImport.update({
   id: '/area-do-cliente',
   path: '/area-do-cliente',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PainelRoute = PainelRouteImport.update({
+  id: '/painel',
+  path: '/painel',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlanosRoute = PlanosRouteImport.update({
@@ -137,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/aplicacoes': typeof AplicacoesRoute
   '/area-do-cliente': typeof AreaDoClienteRoute
+  '/painel': typeof PainelRoute
   '/planos': typeof PlanosRoute
   '/portfolio': typeof PortfolioRoute
   '/privacidade': typeof PrivacidadeRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/aplicacoes': typeof AplicacoesRoute
   '/area-do-cliente': typeof AreaDoClienteRoute
+  '/painel': typeof PainelRoute
   '/planos': typeof PlanosRoute
   '/portfolio': typeof PortfolioRoute
   '/privacidade': typeof PrivacidadeRoute
@@ -181,6 +189,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/aplicacoes': typeof AplicacoesRoute
   '/area-do-cliente': typeof AreaDoClienteRoute
+  '/painel': typeof PainelRoute
   '/planos': typeof PlanosRoute
   '/portfolio': typeof PortfolioRoute
   '/privacidade': typeof PrivacidadeRoute
@@ -205,6 +214,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/aplicacoes'
     | '/area-do-cliente'
+    | '/painel'
     | '/planos'
     | '/portfolio'
     | '/privacidade'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/aplicacoes'
     | '/area-do-cliente'
+    | '/painel'
     | '/planos'
     | '/portfolio'
     | '/privacidade'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/aplicacoes'
     | '/area-do-cliente'
+    | '/painel'
     | '/planos'
     | '/portfolio'
     | '/privacidade'
@@ -271,6 +283,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AplicacoesRoute: typeof AplicacoesRoute
   AreaDoClienteRoute: typeof AreaDoClienteRoute
+  PainelRoute: typeof PainelRoute
   PlanosRoute: typeof PlanosRoute
   PortfolioRoute: typeof PortfolioRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
@@ -314,6 +327,13 @@ declare module '@tanstack/react-router' {
       path: '/area-do-cliente'
       fullPath: '/area-do-cliente'
       preLoaderRoute: typeof AreaDoClienteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/painel': {
+      id: '/painel'
+      path: '/painel'
+      fullPath: '/painel'
+      preLoaderRoute: typeof PainelRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/planos': {
@@ -451,6 +471,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AplicacoesRoute: AplicacoesRoute,
   AreaDoClienteRoute: AreaDoClienteRoute,
+  PainelRoute: PainelRoute,
   PlanosRoute: PlanosRoute,
   PortfolioRoute: PortfolioRoute,
   PrivacidadeRoute: PrivacidadeRoute,
