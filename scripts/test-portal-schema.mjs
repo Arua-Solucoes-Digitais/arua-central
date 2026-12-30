@@ -819,6 +819,69 @@ check(
   code(await call("owner", `public.post_message('${tB}','x')`)) === "54000",
 );
 
+console.log("\n— Avisos ao dono (fase 5) —");
+const KEY = "chave-de-teste";
+const queue = async () => (await db.query("select * from private.owner_notices order by id")).rows;
+const claim = (who = "anon", key = KEY) =>
+  as(who, `select * from public.claim_owner_notices('${key}')`);
+await db.exec("delete from private.owner_notices");
+check("sem chave cadastrada, ninguém lê a fila", denied(await claim()));
+await db.exec(
+  `insert into private.notice_key (key_hash) values (encode(sha256(convert_to('${KEY}','UTF8')),'hex')); delete from public.ticket_messages; delete from public.tickets;`,
+);
+const tN = (await call("b", `public.open_ticket('Banner','segredo do texto',null,'urgente')`))
+  .rows?.[0]?.v;
+await call("b", `public.post_message('${tN}','mais um detalhe')`);
+check("abrir e escrever em seguida gera um aviso só", (await queue()).length === 1);
+check(
+  "chave errada, vazia ou nula é recusada",
+  denied(await claim("anon", "errada")) &&
+    denied(await claim("anon", "")) &&
+    denied(await as("anon", "select * from public.claim_owner_notices(null)")),
+);
+check(
+  "chave errada não confirma",
+  denied(await as("anon", `select public.confirm_owner_notices('errada', array[1]::bigint[])`)),
+);
+check("cliente logado não chama a fila, nem com a chave", denied(await claim("b")));
+for (const t of ["owner_notices", "notice_key"])
+  check(
+    `ninguém da API lê private.${t}`,
+    denied(await as("anon", `select * from private.${t}`)) &&
+      denied(await as("owner", `select * from private.${t}`)),
+  );
+const got = (await claim()).rows;
+check(
+  "o aviso traz cliente, assunto e urgência, sem o texto",
+  got?.length === 1 &&
+    got[0].kind === "novo" &&
+    got[0].client === "Pousada do Beto" &&
+    got[0].subject === "Banner" &&
+    got[0].priority === "urgente" &&
+    !JSON.stringify(got, (_, v) => (typeof v === "bigint" ? String(v) : v)).includes("segredo"),
+);
+check("quem já foi pego não sai de novo", (await claim()).rows?.length === 0);
+await call("b", `public.post_message('${tN}','chegou durante o envio')`);
+const during = (await queue()).find((n) => n.claimed_at === null);
+check("mensagem durante o envio gera outro aviso", during?.kind === "resposta");
+await as(
+  "anon",
+  `select public.confirm_owner_notices('${KEY}', array[${got[0].id}, ${during.id}]::bigint[])`,
+);
+check(
+  "confirmar apaga só o que foi pego",
+  (await queue()).length === 1 && (await queue())[0].id === during.id,
+);
+await claim();
+await db.exec("update private.owner_notices set claimed_at = now() - interval '11 minutes'");
+check("sem confirmação, volta à fila depois de 10 minutos", (await claim()).rows?.length === 1);
+await db.exec("delete from private.owner_notices");
+await call("owner", `public.post_message('${tN}','resposta do dono')`);
+check("resposta do dono não gera aviso", (await queue()).length === 0);
+await call("b", `public.post_message('${tN}','x')`);
+await db.exec(`delete from public.tickets where id='${tN}'`);
+check("apagar o chamado apaga o aviso", (await queue()).length === 0);
+
 console.log("\n— Catálogo do banco —");
 const cat = async (q) => (await db.query(q)).rows.map((r) => r.x).join(", ");
 check(
@@ -834,10 +897,11 @@ check(
   )) === "",
 );
 check(
-  "visitante só executa as três funções públicas",
+  "visitante só executa as funções públicas previstas",
   (await cat(
     `select proname x from pg_proc p where pronamespace='public'::regnamespace and has_function_privilege('anon',p.oid,'execute') order by 1`,
-  )) === "list_approved_comments, submit_comment, submit_contact",
+  )) ===
+    "claim_owner_notices, confirm_owner_notices, list_approved_comments, submit_comment, submit_contact",
 );
 check(
   "visitante não tem privilégio em tabela",

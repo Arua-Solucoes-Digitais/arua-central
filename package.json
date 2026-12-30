@@ -26,6 +26,7 @@
     "property:import": "node scripts/import-property.ts",
     "typecheck": "tsc --noEmit",
     "test:portal-schema": "node scripts/test-portal-schema.mjs",
+    "deploy:notices": "wrangler deploy --config deploy/cloudflare/owner-notices.jsonc",
     "test:portal-race": "node scripts/test-portal-race.mjs"
   },
   "overrides": {
