@@ -38,6 +38,9 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Portal database permissions (local PostgreSQL, no real database)
+        run: npm run test:portal-schema
+
       - name: Build
         run: npm run build
 
