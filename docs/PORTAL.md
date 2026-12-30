@@ -4,13 +4,13 @@ Visão: cada cliente entra com a própria conta, vê o estado do próprio site e
 o dono cadastra clientes e sites e atende os chamados. Banco: projeto Supabase da Aruá Central, **separado**
 das lojas dos clientes. Site público e painéis: aplicação estática na Cloudflare, falando com o Supabase.
 
-| Fase | Entrega                                                                       | Situação                                                                         |
-| ---- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| 1    | Banco, permissões e testes                                                    | Feita e aplicada no Supabase em 30/12/2026                                       |
-| 2    | Painel do dono (`/painel`): chamados, clientes, sites, comentários e contatos | Feita e no ar desde 30/12/2026                                                   |
-| 3    | Painel do cliente (`/painel`, conta de cliente): sites e chamados             | Feita e no ar desde 30/12/2026                                                   |
-| 4    | Verificação dos sites a cada 5 minutos, com aviso de queda e de volta         | Código pronto; falta aplicar a migração `*_site_monitor.sql` e publicar o Worker |
-| 5    | Avisos ao dono por e-mail: chamado novo e resposta de cliente                 | Feita e no ar desde 30/12/2026                                                   |
+| Fase | Entrega                                                                       | Situação                                   |
+| ---- | ----------------------------------------------------------------------------- | ------------------------------------------ |
+| 1    | Banco, permissões e testes                                                    | Feita e aplicada no Supabase em 30/12/2026 |
+| 2    | Painel do dono (`/painel`): chamados, clientes, sites, comentários e contatos | Feita e no ar desde 30/12/2026             |
+| 3    | Painel do cliente (`/painel`, conta de cliente): sites e chamados             | Feita e no ar desde 30/12/2026             |
+| 4    | Verificação dos sites a cada 5 minutos, com aviso de queda e de volta         | Feita e no ar desde 30/12/2026             |
+| 5    | Avisos ao dono por e-mail: chamado novo e resposta de cliente                 | Feita e no ar desde 30/12/2026             |
 
 ## O que o banco garante
 
