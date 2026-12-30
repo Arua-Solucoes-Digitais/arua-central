@@ -1,4 +1,4 @@
-// Painel do dono (fase 2 da Área do cliente): acesso ao banco da Aruá Central no Supabase.
+// Área do cliente (painel do dono e painel do cliente): acesso ao banco da Aruá Central no Supabase.
 // Só a chave pública vai ao navegador. Quem pode o quê é decidido pelo banco (regras de acesso em
 // supabase/migrations); estas funções só montam as consultas e traduzem os erros.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -61,7 +61,8 @@ export type ContactStatus = keyof typeof CONTACT_STATUS;
 export type OwnerStep = "ok" | "password" | "enroll" | "verify";
 export type Session =
   | { status: "signedOut" }
-  | { status: "signedIn"; email: string; role: "client" | null }
+  | { status: "signedIn"; email: string; role: null }
+  | { status: "signedIn"; email: string; role: "client"; step: "ok" | "password" }
   | { status: "signedIn"; email: string; role: "owner"; step: OwnerStep };
 
 export type Client = {
@@ -139,6 +140,7 @@ export const LIMITS = {
   notes: 5000,
   siteName: 120,
   url: 300,
+  subject: 150,
   message: 4000,
 } as const;
 
@@ -211,7 +213,11 @@ export async function readSession(): Promise<Session> {
   const email = user.email ?? "";
   if (role === "owner")
     return { status: "signedIn", email, role, step: await ownerStep(user.user_metadata) };
-  return { status: "signedIn", email, role: role === "client" ? role : null };
+  if (role !== "client") return { status: "signedIn", email, role: null };
+  // Conta criada pela Aruá com senha provisória: troca no primeiro acesso. Google e Facebook não têm senha aqui.
+  const temporary =
+    user.app_metadata.provider === "email" && user.user_metadata["password_changed"] !== true;
+  return { status: "signedIn", email, role, step: temporary ? "password" : "ok" };
 }
 
 // ---------------------------------------------------------------- segundo fator (dono)
@@ -366,6 +372,57 @@ export async function replyTicket(ticketId: string, body: string): Promise<void>
 
 export async function setTicketStatus(ticketId: string, status: TicketStatus): Promise<void> {
   await run(portal().rpc("set_ticket_status", { p_ticket_id: ticketId, p_status: status }));
+}
+
+export type TicketInput = {
+  subject: string;
+  body: string;
+  site_id: string;
+  priority: TicketSummary["priority"];
+};
+
+export function ticketProblem(t: TicketInput): string | null {
+  if (!t.subject.trim()) return "Escreva o assunto.";
+  if (t.subject.trim().length > LIMITS.subject)
+    return `Use até ${LIMITS.subject} caracteres no assunto.`;
+  if (!t.body.trim()) return "Conte o que você precisa.";
+  if (t.body.trim().length > LIMITS.message)
+    return `Use até ${LIMITS.message} caracteres na mensagem.`;
+  return null;
+}
+
+/** Abre um chamado do próprio cliente (o banco descobre qual é pela conta). */
+export async function openTicket(t: TicketInput): Promise<string> {
+  const problem = ticketProblem(t);
+  if (problem) throw new Error(problem);
+  return run<string>(
+    portal().rpc("open_ticket", {
+      p_subject: t.subject.trim(),
+      p_body: t.body.trim(),
+      p_site_id: t.site_id || null,
+      p_priority: t.priority,
+    }),
+  );
+}
+
+// ---------------------------------------------------------------- painel do cliente
+export type OwnData = {
+  name: string;
+  plan: Plan;
+  sites: Site[];
+  checks: Record<string, Check>;
+};
+
+/** Cadastro e sites do cliente que está logado. As regras do banco só devolvem a linha dele. */
+export async function readOwnData(): Promise<OwnData> {
+  const rows = await run<{ id: string; name: string; plan: Plan }[]>(
+    portal().from("clients").select("id,name,plan"),
+  );
+  const own = rows[0];
+  if (!own) throw new Error("O seu acesso foi encerrado. Fale com a Aruá.");
+  const sites = await listSites(own.id);
+  const checks = await latestChecks(sites.map((s) => s.id));
+  return { name: own.name, plan: own.plan, sites, checks };
 }
 
 // ---------------------------------------------------------------- clientes e sites

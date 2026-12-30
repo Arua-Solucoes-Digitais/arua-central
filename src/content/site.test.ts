@@ -83,14 +83,12 @@ describe("valores do site", () => {
     expect(site.testimonialTemplates.every((t) => !t.confirmed)).toBe(true);
   });
 
-  it("a Área do cliente aparece no rodapé e é só uma explicação, sem login", () => {
+  it("a Área do cliente leva ao login e marca como Em breve o que ainda não funciona", () => {
     expect(site.navigation.footer.map((n) => n.href)).toContain("/area-do-cliente");
-    expect(site.clientArea.badge).toBe(site.COMING_SOON);
-    expect(site.clientArea.features.map((f) => f.title)).toEqual([
-      "Acompanhar o trabalho",
+    expect(site.clientArea.signInHref).toBe("/painel");
+    expect(site.clientArea.features.filter((f) => f.soon).map((f) => f.title)).toEqual([
       "Aprovar materiais",
       "Relatórios",
-      "Suporte e arquivos",
     ]);
   });
 });

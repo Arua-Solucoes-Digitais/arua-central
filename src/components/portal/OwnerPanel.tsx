@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,9 +22,12 @@ import { FirstPassword } from "./FirstPassword";
 import { SecondFactor } from "./SecondFactor";
 import { CommentsTab, ContactsTab } from "./ModerationTabs";
 import { TicketsTab } from "./TicketsTab";
+import { ClientPanel } from "./ClientPanel";
+import { PanelFrame } from "./ui";
 import { messageOf } from "./use-load";
 
-// Painel do dono. O banco decide o acesso: aqui só escolhemos o que mostrar para cada papel.
+// Entrada única de /painel, para o dono e para os clientes. O banco decide o acesso: aqui só escolhemos o que
+// mostrar para cada papel.
 export function OwnerPanelPage() {
   const [session, setSession] = useState<Session | "loading" | "failed">("loading");
   const [notice, setNotice] = useState("");
@@ -69,29 +71,24 @@ export function OwnerPanelPage() {
     );
 
   const out = () => void signOut().then(() => setSession({ status: "signedOut" }));
-  if (session.role !== "owner") {
+  if (session.role === null)
     return (
       <Shell>
         <div className="grid max-w-md gap-4">
-          <p>
-            {session.role === "client"
-              ? "A área dos clientes fica pronta na próxima etapa. Por enquanto, fale com a Aruá pelo WhatsApp."
-              : `A conta ${session.email} não tem acesso a este painel.`}
-          </p>
+          <p>A conta {session.email} não tem acesso. Se você é cliente, fale com a Aruá.</p>
           <Button type="button" variant="outline" className="w-fit" onClick={out}>
             Sair
           </Button>
         </div>
       </Shell>
     );
-  }
-
   if (session.step === "password")
     return (
       <Shell>
         <FirstPassword email={session.email} onDone={refresh} onSignOut={out} />
       </Shell>
     );
+  if (session.role === "client") return <ClientPanel email={session.email} onSignOut={out} />;
   if (session.step !== "ok")
     return (
       <Shell>
@@ -100,55 +97,37 @@ export function OwnerPanelPage() {
     );
 
   return (
-    <div className="min-h-screen bg-secondary">
-      <header className="border-b border-border bg-background">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <Logo />
-            <span className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-              Painel
-            </span>
-          </div>
-          <div className="flex items-center gap-3 text-sm text-muted-foreground">
-            <span className="hidden sm:inline">{session.email}</span>
-            <Button type="button" variant="outline" size="sm" onClick={out}>
-              <LogOut aria-hidden="true" className="h-4 w-4" /> Sair
-            </Button>
-          </div>
-        </div>
-      </header>
-      <main id="conteudo" className="mx-auto max-w-7xl px-4 py-6">
-        <h1 className="sr-only">Painel da Aruá</h1>
-        <Tabs defaultValue="chamados">
-          <TabsList className="mb-6 h-auto flex-wrap justify-start gap-1">
-            <TabsTrigger value="chamados" className="min-h-10 px-4">
-              Chamados
-            </TabsTrigger>
-            <TabsTrigger value="clientes" className="min-h-10 px-4">
-              Clientes
-            </TabsTrigger>
-            <TabsTrigger value="comentarios" className="min-h-10 px-4">
-              Comentários
-            </TabsTrigger>
-            <TabsTrigger value="contatos" className="min-h-10 px-4">
-              Contatos
-            </TabsTrigger>
-          </TabsList>
-          <TabsContent value="chamados">
-            <TicketsTab />
-          </TabsContent>
-          <TabsContent value="clientes">
-            <ClientsTab />
-          </TabsContent>
-          <TabsContent value="comentarios">
-            <CommentsTab />
-          </TabsContent>
-          <TabsContent value="contatos">
-            <ContactsTab />
-          </TabsContent>
-        </Tabs>
-      </main>
-    </div>
+    <PanelFrame label="Painel" email={session.email} onSignOut={out}>
+      <h1 className="sr-only">Painel da Aruá</h1>
+      <Tabs defaultValue="chamados">
+        <TabsList className="mb-6 h-auto flex-wrap justify-start gap-1">
+          <TabsTrigger value="chamados" className="min-h-10 px-4">
+            Chamados
+          </TabsTrigger>
+          <TabsTrigger value="clientes" className="min-h-10 px-4">
+            Clientes
+          </TabsTrigger>
+          <TabsTrigger value="comentarios" className="min-h-10 px-4">
+            Comentários
+          </TabsTrigger>
+          <TabsTrigger value="contatos" className="min-h-10 px-4">
+            Contatos
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="chamados">
+          <TicketsTab />
+        </TabsContent>
+        <TabsContent value="clientes">
+          <ClientsTab />
+        </TabsContent>
+        <TabsContent value="comentarios">
+          <CommentsTab />
+        </TabsContent>
+        <TabsContent value="contatos">
+          <ContactsTab />
+        </TabsContent>
+      </Tabs>
+    </PanelFrame>
   );
 }
 
@@ -159,7 +138,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       className="flex min-h-screen flex-col items-center justify-center gap-6 bg-secondary px-4 text-center text-primary"
     >
       <Logo />
-      <h1 className="text-2xl font-semibold">Painel da Aruá</h1>
+      <h1 className="text-2xl font-semibold">Área do cliente</h1>
       <div className="w-full max-w-sm text-left">{children}</div>
     </main>
   );
