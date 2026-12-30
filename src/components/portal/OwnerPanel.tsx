@@ -19,6 +19,7 @@ import {
 } from "@/lib/portal/api";
 import { aruaWhatsapp, whatsappLinkProps } from "@/lib/arua-whatsapp";
 import { ClientsTab } from "./ClientsTab";
+import { FirstPassword } from "./FirstPassword";
 import { SecondFactor } from "./SecondFactor";
 import { CommentsTab, ContactsTab } from "./ModerationTabs";
 import { TicketsTab } from "./TicketsTab";
@@ -85,6 +86,12 @@ export function OwnerPanelPage() {
     );
   }
 
+  if (session.step === "password")
+    return (
+      <Shell>
+        <FirstPassword email={session.email} onDone={refresh} onSignOut={out} />
+      </Shell>
+    );
   if (session.step !== "ok")
     return (
       <Shell>

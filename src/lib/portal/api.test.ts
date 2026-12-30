@@ -4,6 +4,7 @@ import {
   confirmCode,
   deleteBy,
   friendly,
+  passwordProblem,
   returnProblem,
   siteProblem,
   whatsappNumber,
@@ -50,6 +51,15 @@ describe("whatsappNumber", () => {
 describe("prazo para apagar", () => {
   it("soma 60 dias à data de saída", () => {
     expect(deleteBy("2026-12-30T15:00:00Z").toISOString()).toBe("2027-02-28T15:00:00.000Z");
+  });
+});
+
+describe("troca de senha", () => {
+  it("exige 10 caracteres, no máximo 72 bytes e a repetição igual", () => {
+    expect(passwordProblem("a".repeat(9), "a".repeat(9))).toMatch(/10/);
+    expect(passwordProblem("é".repeat(37), "é".repeat(37))).toMatch(/curta/);
+    expect(passwordProblem("a".repeat(10), "b".repeat(10))).toMatch(/iguais/);
+    expect(passwordProblem("a".repeat(10), "a".repeat(10))).toBeNull();
   });
 });
 
