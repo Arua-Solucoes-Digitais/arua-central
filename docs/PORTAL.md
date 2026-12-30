@@ -10,7 +10,7 @@ das lojas dos clientes. Site público e painéis: aplicação estática na Cloud
 | 2    | Painel do dono (`/painel`): chamados, clientes, sites, comentários e contatos                    | Feita e no ar desde 30/12/2026                          |
 | 3    | Painel do cliente (`/painel`, conta de cliente): sites e chamados                                | Feita; sem migração. O estado "no ar" depende da fase 4 |
 | 4    | Monitoramento: verificador agendado grava `site_checks`                                          | A fazer                                                 |
-| 5    | Avisos ao dono por e-mail: chamado novo e resposta de cliente (queda de site entra com a fase 4) | Código pronto; falta ligar (ver "Avisos por e-mail")    |
+| 5    | Avisos ao dono por e-mail: chamado novo e resposta de cliente (queda de site entra com a fase 4) | Feita e no ar desde 30/12/2026                          |
 
 ## O que o banco garante
 
@@ -60,11 +60,11 @@ das lojas dos clientes. Site público e painéis: aplicação estática na Cloud
 - Custo: zero enquanto o destino for um endereço verificado na conta da Cloudflare.
 - Falhas aparecem em Cloudflare → Workers → `arua-avisos` → Logs. **Ninguém é avisado se o próprio aviso parar.**
 
-Ligar (uma vez; cada passo muda algo externo e precisa da aprovação do dono):
+Já ligado em 30/12/2026, com e-mail de teste enviado pelo caminho real. Para refazer do zero (cada passo muda algo externo e precisa da aprovação do dono):
 
 1. `npx wrangler email routing addresses create EMAIL-DO-DONO` e clicar no link de confirmação que chega.
 2. `npx wrangler email sending enable aruasolucoes.com.br`: cria registros de DNS só em `cf-bounce`; o MX nulo e o
-   SPF `-all` do domínio principal ficam como estão.
+   SPF `-all` do domínio principal ficam como estão. Agendamento novo leva até 15 minutos para começar a rodar.
 3. `npx supabase db push --remote` (migração `20261230230000_owner_notices.sql`).
 4. Gerar a chave (`openssl rand -hex 32`), gravar o hash em `private.notice_key` e a chave no Worker.
 5. `npm run deploy:notices` e `npx wrangler secret put NOME --config deploy/cloudflare/owner-notices.jsonc` para
