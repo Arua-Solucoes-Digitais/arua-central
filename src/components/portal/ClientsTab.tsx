@@ -7,14 +7,15 @@ import { selectClass } from "@/components/admin/fields";
 import {
   LIMITS,
   PLANS,
-  countLinkedAccounts,
   deleteClient,
   deleteSite,
   latestChecks,
   linkUser,
+  listAccounts,
   listClients,
   listSites,
   readNotes,
+  revokeAccount,
   saveClient,
   saveNotes,
   saveSite,
@@ -383,32 +384,85 @@ function Sites({ clientId }: { clientId: string }) {
 }
 
 function Access({ clientId }: { clientId: string }) {
-  const linked = useLoad(() => countLinkedAccounts(clientId), clientId);
+  const accounts = useLoad(() => listAccounts(clientId), clientId);
   const [email, setEmail] = useState("");
   const [state, setState] = useState({ error: "", done: "" });
+
+  const act = (action: () => Promise<void>, done: string) =>
+    void action().then(
+      () => {
+        setState({ error: "", done });
+        accounts.reload();
+      },
+      (err: unknown) => setState({ error: messageOf(err), done: "" }),
+    );
+  const link = (address: string, done: string) =>
+    act(async () => {
+      await linkUser(address, clientId);
+      setEmail("");
+    }, done);
+
   return (
-    <form
-      className="grid gap-2 border-t border-border pt-5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void linkUser(email, clientId).then(
-          () => {
-            setState({ error: "", done: "Conta ligada a este cliente." });
-            setEmail("");
-            linked.reload();
-          },
-          (err: unknown) => setState({ error: messageOf(err), done: "" }),
-        );
-      }}
-    >
+    <div className="grid gap-3 border-t border-border pt-5">
       <h3 className="font-semibold text-primary">Acesso do cliente</h3>
+      {accounts.data?.length ? (
+        <ul className="grid gap-2">
+          {accounts.data.map((a) => (
+            <li
+              key={a.user_id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-secondary p-3 text-sm"
+            >
+              <span className="min-w-0">
+                <span className="block break-all font-medium text-primary">{a.email}</span>
+                <span className="text-muted-foreground">
+                  {a.revoked_at
+                    ? `Acesso retirado em ${when(a.revoked_at)}`
+                    : `Com acesso desde ${when(a.linked_at)}`}
+                </span>
+              </span>
+              {a.revoked_at ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => link(a.email, "Acesso devolvido.")}
+                >
+                  Devolver acesso
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    if (window.confirm(`Retirar o acesso de ${a.email}? Vale na hora.`))
+                      act(() => revokeAccount(a.user_id), "Acesso retirado.");
+                  }}
+                >
+                  Retirar acesso
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        !accounts.loading &&
+        !accounts.error && (
+          <p className="text-sm text-muted-foreground">Nenhuma conta com acesso.</p>
+        )
+      )}
       <p className="text-sm text-muted-foreground">
-        {linked.data ? `${linked.data} conta(s) com acesso. ` : "Nenhuma conta com acesso. "}
         Com o e-mail preenchido no cadastro acima, o cliente entra sozinho com Google ou Facebook.
-        Para login com senha, crie a conta no Supabase (Authentication → Users) e ligue pelo e-mail
-        aqui.
+        Trocar esse e-mail não tira o acesso de quem já entrou: use “Retirar acesso”. Para login com
+        senha, crie a conta no Supabase (Authentication → Users) e ligue pelo e-mail aqui.
       </p>
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <form
+        className="flex flex-col gap-2 sm:flex-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          link(email, "Conta ligada a este cliente.");
+        }}
+      >
         <Label htmlFor="acesso-email" className="sr-only">
           E-mail da conta do cliente
         </Label>
@@ -422,8 +476,8 @@ function Access({ clientId }: { clientId: string }) {
         <Button type="submit" variant="outline" disabled={!email.trim()}>
           Ligar conta
         </Button>
-      </div>
-      <Feedback error={state.error} done={state.done} />
-    </form>
+      </form>
+      <Feedback error={state.error || accounts.error} done={state.done} />
+    </div>
   );
 }

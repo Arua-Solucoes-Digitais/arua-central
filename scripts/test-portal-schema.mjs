@@ -36,21 +36,7 @@ const SITE = {
   b: "20000000-0000-0000-0000-00000000000b",
 };
 
-// Ambiente parecido com o do Supabase: papéis, schema auth e privilégios padrão generosos (o que a
-// migração precisa desfazer).
-await db.exec(`
-  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role supabase_auth_admin nologin;
-  create schema auth;
-  create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz default now());
-  create function auth.uid() returns uuid language sql stable as
-    $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-  grant usage on schema auth, public to anon, authenticated, service_role, supabase_auth_admin;
-  grant execute on function auth.uid() to anon, authenticated;
-  grant select on auth.users to service_role;
-  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
-`);
+await db.exec(readFileSync("scripts/portal-test-env.sql", "utf8"));
 // Sem argumento, testa a migração do repositório; com um caminho, testa aquele arquivo (usado para provar
 // que o teste pega erros: ver "mutações" em docs/PORTAL.md).
 // Todas as migrações, na ordem do nome (como o Supabase aplica). Com um caminho de argumento, a migração da
@@ -79,12 +65,15 @@ await db.exec(`
   insert into public.site_checks (site_id, ok, http_status, latency_ms) values ('${SITE.a}',true,200,120),('${SITE.a}',false,500,900),('${SITE.b}',true,200,80);
 `);
 
+// "owner" entra com o segundo fator confirmado (aal2); "owner1" é a mesma conta só com a senha.
 async function as(who, sql) {
   const role = who === "anon" ? "anon" : "authenticated";
   await db.exec("reset role");
   await db.exec(`set role ${role}`);
+  const id = who === "anon" ? "" : ID[who === "owner1" ? "owner" : who];
+  const aal = who === "anon" ? "" : who === "owner" ? "aal2" : "aal1";
   await db.exec(
-    `select set_config('request.jwt.claim.sub', '${who === "anon" ? "" : ID[who]}', false)`,
+    `select set_config('request.jwt.claim.sub', '${id}', false), set_config('request.jwt.claim.aal', '${aal}', false)`,
   );
   try {
     const r = await db.query(sql);
@@ -645,6 +634,196 @@ check(
   (await call("owner", "public.claim_client_access()")).rows?.[0]?.v === "owner",
 );
 await db.exec(`delete from public.portal_users where id='${ID.stranger}'`);
+
+console.log("\n— Dono sem o segundo fator (A-01) —");
+for (const t of [
+  "clients",
+  "client_notes",
+  "sites",
+  "site_checks",
+  "tickets",
+  "ticket_messages",
+  "client_comments",
+  "contact_requests",
+])
+  check(`só com a senha, o dono não vê ${t}`, (await count("owner1", t)) === 0);
+check(
+  "não cria cliente",
+  blocked(await as("owner1", `insert into public.clients (name) values ('x') returning id`)),
+);
+check("não apaga cliente", blocked(await as("owner1", `delete from public.clients returning id`)));
+check("não responde chamado", denied(await call("owner1", `public.post_message('${tB}','x')`)));
+check(
+  "não muda situação de chamado",
+  denied(await call("owner1", `public.set_ticket_status('${tB}','aberto')`)),
+);
+check(
+  "não liga, não retira e não lista acessos",
+  denied(await call("owner1", `public.link_client_user('beto@exemplo.invalid','${CLIENT.b}')`)) &&
+    denied(await call("owner1", `public.revoke_client_access('${ID.b}')`)) &&
+    denied(await as("owner1", `select * from public.list_client_accounts('${CLIENT.b}')`)),
+);
+check(
+  "mas a tela descobre que é o dono, para pedir o segundo fator",
+  (await call("owner1", "public.claim_client_access()")).rows?.[0]?.v === "owner",
+);
+await db.exec(
+  `select set_config('request.jwt.claim.sub','${ID.owner}',false), set_config('request.jwt.claim.aal','',false)`,
+);
+check(
+  "sessão sem nível informado não é dono",
+  (await db.query("select public.is_portal_owner() v")).rows[0].v === false,
+);
+
+console.log("\n— Retirar acesso (A-02) —");
+await db.exec(`update public.clients set email='ana@exemplo.invalid' where id='${CLIENT.a}'`);
+for (const w of ["a", "stranger"])
+  check(
+    `${w === "a" ? "cliente" : "conta sem vínculo"} não retira nem lista acessos`,
+    denied(await call(w, `public.revoke_client_access('${ID.b}')`)) &&
+      denied(await as(w, `select * from public.list_client_accounts('${CLIENT.a}')`)),
+  );
+check(
+  "visitante não chama as funções de acesso",
+  noPermission(await call("anon", `public.revoke_client_access('${ID.b}')`)) &&
+    noPermission(await as("anon", `select * from public.list_client_accounts('${CLIENT.a}')`)),
+);
+const listed = (
+  await as("owner", `select email, revoked_at from public.list_client_accounts('${CLIENT.a}')`)
+).rows;
+check(
+  "dono vê o e-mail das contas do cliente, só dele",
+  listed?.length === 1 &&
+    listed[0].email === "ana@exemplo.invalid" &&
+    listed[0].revoked_at === null,
+  JSON.stringify(listed),
+);
+check("antes de retirar, o cliente lê os chamados", (await count("a", "tickets")) > 0);
+check(
+  "dono retira o acesso",
+  !(await call("owner", `public.revoke_client_access('${ID.a}')`)).error,
+);
+for (const t of ["clients", "sites", "site_checks", "tickets", "ticket_messages"])
+  check(`conta retirada não vê ${t}`, (await count("a", t)) === 0);
+check(
+  "conta retirada não tem papel nem cliente",
+  (await call("a", "public.portal_role()")).rows?.[0]?.v === null &&
+    (await call("a", "public.portal_client_id()")).rows?.[0]?.v === null,
+);
+check(
+  "conta retirada não abre chamado nem escreve",
+  denied(await call("a", `public.open_ticket('x','y')`)) &&
+    denied(await call("a", `public.post_message('${t1}','x')`)) &&
+    denied(await call("a", `public.set_ticket_status('${t1}','resolvido')`)),
+);
+check(
+  "e não volta sozinha, mesmo com o e-mail ainda no cadastro",
+  (await call("a", "public.claim_client_access()")).rows?.[0]?.v === null &&
+    (await count("a", "clients")) === 0,
+);
+check(
+  "ela não desfaz a marca",
+  blocked(
+    await as("a", `update public.portal_users set revoked_at=null where id='${ID.a}' returning id`),
+  ),
+);
+check("o outro cliente segue normal", (await count("b", "clients")) === 1);
+check(
+  "não retira o acesso do dono",
+  code(await call("owner", `public.revoke_client_access('${ID.owner}')`)) === "P0002" &&
+    (await count("owner", "clients")) > 1,
+);
+check(
+  "dono devolve o acesso ligando de novo",
+  !(await call("owner", `public.link_client_user('ana@exemplo.invalid','${CLIENT.a}')`)).error &&
+    (await count("a", "clients")) === 1,
+);
+
+console.log("\n— Cliente inativo (A-03) e limites de mensagem (A-04) —");
+await db.exec(
+  `update public.clients set status='ativo' where id='${CLIENT.off}'; delete from public.ticket_messages; `,
+);
+const tOff = (await call("off", `public.open_ticket('Antigo','texto')`)).rows?.[0]?.v;
+await call("owner", `public.set_ticket_status('${tOff}','resolvido')`);
+await db.exec(`update public.clients set status='inativo' where id='${CLIENT.off}'`);
+check("inativo ainda lê o próprio histórico", (await count("off", "tickets")) === 1);
+check(
+  "inativo não escreve",
+  denied(await call("off", `public.post_message('${tOff}','reabrindo')`)),
+);
+check(
+  "inativo não muda a situação",
+  denied(await call("off", `public.set_ticket_status('${tOff}','resolvido')`)),
+);
+check(
+  "o chamado continua resolvido",
+  (await as("owner", `select status from public.tickets where id='${tOff}'`)).rows[0].status ===
+    "resolvido",
+);
+check(
+  "situação nula é recusada com clareza",
+  code(await call("owner", `public.set_ticket_status('${tOff}',null)`)) === "22023",
+);
+const fill = (author, role, ticket, n) =>
+  db.exec(
+    `insert into public.ticket_messages (ticket_id, author_id, author_role, body) select '${ticket}','${author}','${role}','m' from generate_series(1,${n})`,
+  );
+await fill(ID.a, "client", t1, 59);
+check(
+  "a 60ª mensagem da hora passa",
+  !(await call("a", `public.post_message('${t1}','60')`)).error,
+);
+check("a 61ª é recusada", code(await call("a", `public.post_message('${t1}','61')`)) === "54000");
+await fill(ID.stranger, "client", t1, 60);
+await db.exec(
+  `update public.ticket_messages set created_at = now() - interval '2 hours' where author_id='${ID.a}' and id in (select id from public.ticket_messages where author_id='${ID.a}' limit 1)`,
+);
+check(
+  "a soma das contas do mesmo cliente tem limite (119 passa, 120 não)",
+  !(await call("a", `public.post_message('${t1}','120')`)).error &&
+    code(await call("a", `public.post_message('${t1}','121')`)) === "54000",
+);
+check(
+  "o limite de um cliente não atinge o outro",
+  !(await call("b", `public.post_message('${tB}','oi')`)).error,
+);
+await fill(ID.owner, "owner", tB, 200);
+check(
+  "o dono atende além de 60 por hora",
+  !(await call("owner", `public.post_message('${tB}','resposta')`)).error,
+);
+await fill(ID.owner, "owner", tB, 400);
+check(
+  "e tem o próprio teto",
+  code(await call("owner", `public.post_message('${tB}','x')`)) === "54000",
+);
+
+console.log("\n— Catálogo do banco —");
+const cat = async (q) => (await db.query(q)).rows.map((r) => r.x).join(", ");
+check(
+  "toda tabela tem RLS",
+  (await cat(
+    `select relname x from pg_class where relnamespace='public'::regnamespace and relkind='r' and not relrowsecurity`,
+  )) === "",
+);
+check(
+  "toda função privilegiada fixa o search_path",
+  (await cat(
+    `select proname x from pg_proc where pronamespace='public'::regnamespace and prosecdef and coalesce(array_to_string(proconfig,','),'') not like '%search_path=%'`,
+  )) === "",
+);
+check(
+  "visitante só executa as três funções públicas",
+  (await cat(
+    `select proname x from pg_proc p where pronamespace='public'::regnamespace and has_function_privilege('anon',p.oid,'execute') order by 1`,
+  )) === "list_approved_comments, submit_comment, submit_contact",
+);
+check(
+  "visitante não tem privilégio em tabela",
+  (await cat(
+    `select table_name x from information_schema.role_table_grants where grantee='anon' and table_schema='public'`,
+  )) === "",
+);
 
 console.log("\n— Remoção de acesso e de cliente —");
 await db.exec(`delete from public.portal_users where id='${ID.a}'`);

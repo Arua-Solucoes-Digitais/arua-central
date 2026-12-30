@@ -57,8 +57,12 @@ export const CONTACT_STATUS = {
 } as const;
 export type ContactStatus = keyof typeof CONTACT_STATUS;
 
+/** Segundo fator do dono: "enroll" = ainda não cadastrou o aplicativo; "verify" = falta o código desta sessão. */
+export type OwnerStep = "ok" | "enroll" | "verify";
 export type Session =
-  { status: "signedOut" } | { status: "signedIn"; email: string; role: "owner" | "client" | null };
+  | { status: "signedOut" }
+  | { status: "signedIn"; email: string; role: "client" | null }
+  | { status: "signedIn"; email: string; role: "owner"; step: OwnerStep };
 
 export type Client = {
   id: string;
@@ -194,11 +198,53 @@ export async function readSession(): Promise<Session> {
   if (!user) return { status: "signedOut" };
   // Também liga a conta ao cliente cadastrado com o mesmo e-mail, no primeiro acesso.
   const role = await run<string | null>(sb.rpc("claim_client_access"));
-  return {
-    status: "signedIn",
-    email: user.email ?? "",
-    role: role === "owner" || role === "client" ? role : null,
-  };
+  const email = user.email ?? "";
+  if (role === "owner") return { status: "signedIn", email, role, step: await ownerStep() };
+  return { status: "signedIn", email, role: role === "client" ? role : null };
+}
+
+// ---------------------------------------------------------------- segundo fator (dono)
+// Quem exige é o banco (portal_role() só reconhece o dono com aal2); aqui decidimos qual tela mostrar.
+async function ownerStep(): Promise<OwnerStep> {
+  const { data, error } = await portal().auth.mfa.getAuthenticatorAssuranceLevel();
+  if (error) throw new Error(friendly(null));
+  if (data.currentLevel === "aal2") return "ok";
+  return data.nextLevel === "aal2" ? "verify" : "enroll";
+}
+
+export type Enrollment = { factorId: string; qrCode: string; secret: string };
+
+/** Começa o cadastro do aplicativo autenticador. Tentativas anteriores não confirmadas são descartadas. */
+export async function startEnrollment(): Promise<Enrollment> {
+  const { mfa } = portal().auth;
+  const { data: factors, error: listError } = await mfa.listFactors();
+  if (listError) throw new Error(friendly(null));
+  for (const f of factors.all)
+    if (f.factor_type === "totp" && f.status === "unverified")
+      await mfa.unenroll({ factorId: f.id });
+  const { data, error } = await mfa.enroll({
+    factorType: "totp",
+    friendlyName: "Painel da Aruá",
+    issuer: "Aruá",
+  });
+  if (error) throw new Error("Não foi possível gerar o código agora. Tente de novo.");
+  return { factorId: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret };
+}
+
+/** Confirma o código de 6 números. Sem factorId, usa o aplicativo já cadastrado. */
+export async function confirmCode(code: string, factorId?: string): Promise<void> {
+  const digits = code.replace(/\s/g, "");
+  if (!/^\d{6}$/.test(digits)) throw new Error("Digite os 6 números do aplicativo.");
+  const { mfa } = portal().auth;
+  let id = factorId;
+  if (!id) {
+    const { data, error } = await mfa.listFactors();
+    if (error) throw new Error(friendly(null));
+    id = data.totp[0]?.id;
+  }
+  if (!id) throw new Error("Nenhum aplicativo cadastrado nesta conta.");
+  const { error } = await mfa.challengeAndVerify({ factorId: id, code: digits });
+  if (error) throw new Error("Código incorreto ou vencido. Digite o que aparece agora.");
 }
 
 export async function signIn(email: string, password: string): Promise<void> {
@@ -382,11 +428,19 @@ export async function latestChecks(siteIds: string[]): Promise<Record<string, Ch
   return latest;
 }
 
-export async function countLinkedAccounts(clientId: string): Promise<number> {
-  const rows = await run<{ id: string }[]>(
-    portal().from("portal_users").select("id").eq("client_id", clientId),
-  );
-  return rows.length;
+export type Account = {
+  user_id: string;
+  email: string;
+  linked_at: string;
+  revoked_at: string | null;
+};
+
+export async function listAccounts(clientId: string): Promise<Account[]> {
+  return run<Account[]>(portal().rpc("list_client_accounts", { p_client_id: clientId }));
+}
+
+export async function revokeAccount(userId: string): Promise<void> {
+  await run(portal().rpc("revoke_client_access", { p_user_id: userId }));
 }
 
 export async function linkUser(email: string, clientId: string): Promise<void> {

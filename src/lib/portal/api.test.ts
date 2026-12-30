@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   clientProblem,
+  confirmCode,
   friendly,
   returnProblem,
   siteProblem,
@@ -42,6 +43,13 @@ describe("whatsappNumber", () => {
     expect(whatsappNumber("38999990000")).toBe("5538999990000");
     expect(whatsappNumber("(38) 3222-0000")).toBe("553832220000");
     expect(whatsappNumber("5538999990000")).toBe("5538999990000");
+  });
+});
+
+describe("segundo fator", () => {
+  it("recusa código fora do formato sem chamar o servidor", async () => {
+    for (const code of ["", "12345", "1234567", "12a456"])
+      await expect(confirmCode(code)).rejects.toThrow("Digite os 6 números do aplicativo.");
   });
 });
 
