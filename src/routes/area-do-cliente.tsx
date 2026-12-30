@@ -7,7 +7,8 @@ import {
   ShieldCheck,
   ThumbsUp,
 } from "lucide-react";
-import { clientArea as c } from "@/content/site";
+import { clientArea as c, COMING_SOON } from "@/content/site";
+import { PORTAL_ENABLED } from "@/lib/portal/api";
 import { PageShell, Section } from "@/components/site/Sections";
 import { Reveal, RevealItem, RevealList } from "@/components/site/Motion";
 import { withBase } from "@/lib/paths";
@@ -32,7 +33,28 @@ export const Route = createFileRoute("/area-do-cliente")({
 
 function ClientAreaPage() {
   return (
-    <PageShell title={c.title} intro={c.intro} badge={c.badge}>
+    <PageShell title={c.title} intro={c.intro}>
+      {PORTAL_ENABLED && (
+        <section
+          aria-labelledby="entrar"
+          className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 pt-10"
+        >
+          <div>
+            <h2 id="entrar" className="text-xl font-semibold text-primary">
+              {c.signInTitle}
+            </h2>
+            <p className="text-muted-foreground">{c.signInText}</p>
+          </div>
+          <a
+            href={withBase(c.signInHref)}
+            data-track="area-cliente-entrar"
+            className="tap inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+          >
+            {c.signInCta}
+            <ArrowRight aria-hidden="true" className="h-4 w-4" />
+          </a>
+        </section>
+      )}
       <Section id="recursos" title={c.featuresTitle}>
         <RevealList className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {c.features.map((f) => {
@@ -46,6 +68,9 @@ function ClientAreaPage() {
                   <Icon aria-hidden="true" className="h-6 w-6" />
                 </span>
                 <h3 className="mt-5 text-lg font-semibold text-primary">{f.title}</h3>
+                {f.soon && (
+                  <p className="mt-1 text-sm font-semibold text-muted-foreground">{COMING_SOON}</p>
+                )}
                 <p className="mt-2 text-muted-foreground">{f.text}</p>
               </RevealItem>
             );

@@ -6,7 +6,7 @@
 // Projetos, sistemas no ar e depoimentos vêm do banco (Área restrita), não daqui.
 // =====================================================================
 
-// "Em breve": usado no que ainda não está disponível (produtos e Área do cliente).
+// "Em breve": usado no que ainda não está disponível (produtos e partes da Área do cliente).
 // Os planos têm preço público desde 26/11/2026; fora deles, o site não mostra valores.
 export const COMING_SOON = "Em breve";
 
@@ -48,6 +48,8 @@ export const whatsappMessages = {
   project: (title: string) => `Olá! Vi "${title}" no site da Aruá e quero uma solução parecida.`,
   segment: (audience: string) =>
     `Olá! Vim pelo site da Aruá. Tenho ${audience.toLowerCase()} e quero uma solução parecida.`,
+  ticket: (subject: string) =>
+    `Olá! Sou cliente da Aruá e abri um chamado na Área do cliente: "${subject}".`,
   comment: "Olá! Sou cliente da Aruá e quero deixar um comentário.",
   closing: "Olá! Vim pelo site da Aruá e quero conversar sobre o meu negócio.",
 };
@@ -696,42 +698,48 @@ export const contact = {
   infoTitle: "Informações",
 };
 
-// Área do cliente: ainda não existe (login de cliente fica para uma fase futura).
-// A página só explica o que vem; nada de login, cadastro ou formulário aqui.
+// Área do cliente: o acesso é em /painel. O que ainda não funciona fica com `soon: true` (selo "Em breve").
 export const clientArea = {
   title: "Área do cliente",
-  badge: COMING_SOON,
   intro:
-    "Um espaço só seu para acompanhar o trabalho da Aruá, decidir sobre cada material e encontrar tudo do seu projeto, no celular ou no computador.",
-  featuresTitle: "O que você vai poder fazer",
+    "Um espaço só seu para falar com a Aruá e acompanhar os seus sites, no celular ou no computador.",
+  signInTitle: "Já é cliente?",
+  signInText: "Entre com o acesso que a Aruá criou para você.",
+  signInCta: "Entrar",
+  signInHref: "/painel",
+  featuresTitle: "O que você encontra",
   features: [
     {
+      icon: "support",
+      title: "Chamados de suporte",
+      text: "Abra um chamado, acompanhe a situação e converse com a Aruá, com tudo registrado no mesmo lugar.",
+      soon: false,
+    },
+    {
       icon: "track",
-      title: "Acompanhar o trabalho",
-      text: "As atividades do mês, o status de cada uma e as evidências do que foi feito, sem precisar perguntar.",
+      title: "Seus sites",
+      text: "Os endereços dos sites que a Aruá cuida para você, reunidos num só lugar.",
+      soon: false,
     },
     {
       icon: "approve",
       title: "Aprovar materiais",
-      text: "Aprove posts e peças antes de irem ao ar, ou peça ajustes com um comentário. Cada decisão fica registrada.",
+      text: "Aprove posts e peças antes de irem ao ar, ou peça ajustes com um comentário.",
+      soon: true,
     },
     {
       icon: "reports",
       title: "Relatórios",
       text: "O relatório mensal com o que foi feito e os indicadores do seu negócio, cada número com fonte e data.",
-    },
-    {
-      icon: "support",
-      title: "Suporte e arquivos",
-      text: "Abra chamados de suporte e encontre materiais, contratos e arquivos do seu projeto num só lugar.",
+      soon: true,
     },
   ],
   accessTitle: "Acesso pessoal e seguro",
   accessText:
     "Cada cliente recebe o próprio acesso, criado pela Aruá. Não há cadastro aberto, e cada um vê só o que é seu.",
-  previewTitle: "Quer ver como vai ser?",
+  previewTitle: "Quer ver o que vem depois?",
   previewText:
-    "A área do gestor do Tlim mostra como vai ser o acompanhamento: pedidos, clientes, aprovações e pesquisas, com um restaurante de exemplo.",
+    "A área do gestor do Tlim dá uma ideia das próximas etapas: pedidos, clientes, aprovações e pesquisas, com um restaurante de exemplo.",
   previewCta: "Ver a demonstração",
   previewHref: "/demonstracoes/tlim/visao-geral",
   contactCta: "Falar com a Aruá",

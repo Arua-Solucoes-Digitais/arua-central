@@ -4,13 +4,13 @@ Visão: cada cliente entra com a própria conta, vê o estado do próprio site e
 o dono cadastra clientes e sites e atende os chamados. Banco: projeto Supabase da Aruá Central, **separado**
 das lojas dos clientes. Site público e painéis: aplicação estática na Cloudflare, falando com o Supabase.
 
-| Fase | Entrega                                                                       | Situação                                   |
-| ---- | ----------------------------------------------------------------------------- | ------------------------------------------ |
-| 1    | Banco, permissões e testes                                                    | Feita e aplicada no Supabase em 30/12/2026 |
-| 2    | Painel do dono (`/painel`): chamados, clientes, sites, comentários e contatos | Feita e no ar desde 30/12/2026             |
-| 3    | Painel do cliente: estado do site, chamados                                   | A fazer                                    |
-| 4    | Monitoramento: verificador agendado grava `site_checks`                       | A fazer                                    |
-| 5    | Avisos ao dono (queda de site, chamado novo) por e-mail                       | A fazer                                    |
+| Fase | Entrega                                                                       | Situação                                                |
+| ---- | ----------------------------------------------------------------------------- | ------------------------------------------------------- |
+| 1    | Banco, permissões e testes                                                    | Feita e aplicada no Supabase em 30/12/2026              |
+| 2    | Painel do dono (`/painel`): chamados, clientes, sites, comentários e contatos | Feita e no ar desde 30/12/2026                          |
+| 3    | Painel do cliente (`/painel`, conta de cliente): sites e chamados             | Feita; sem migração. O estado "no ar" depende da fase 4 |
+| 4    | Monitoramento: verificador agendado grava `site_checks`                       | A fazer                                                 |
+| 5    | Avisos ao dono (queda de site, chamado novo) por e-mail                       | A fazer                                                 |
 
 ## O que o banco garante
 
@@ -33,6 +33,22 @@ das lojas dos clientes. Site público e painéis: aplicação estática na Cloud
 - Contas com senha ainda são criadas no painel do Supabase; o painel da Aruá liga a conta ao cliente.
 - **Retirar acesso** (aba Clientes) vale na hora e a pessoa não volta sozinha, nem pelo Google ou Facebook. Trocar o
   e-mail do cadastro não tira o acesso de quem já entrou.
+
+## Painel do cliente
+
+- Mesmo endereço do dono (`/painel`); o papel da conta decide a tela. Código em `ClientPanel.tsx`.
+- O cliente vê os próprios sites, abre chamado, responde e encerra. Escrever num chamado resolvido o reabre.
+- **Ainda não há aviso automático de chamado novo (fase 5):** o dono precisa olhar o painel. Depois de abrir um
+  chamado, o cliente recebe um link para avisar pelo WhatsApp.
+- Conta com senha criada pela Aruá: troca a senha provisória no primeiro acesso. A troca é cobrada pela tela, não pelo
+  banco. Google e Facebook não passam por isso.
+
+### Dar acesso a um cliente
+
+1. Aba Clientes: cadastre o cliente e os sites.
+2. Com senha: crie a conta em _Authentication → Users_ ("Auto Confirm User" marcado) e ligue pelo e-mail em "Acesso do
+   cliente". Com Google ou Facebook: basta o e-mail no cadastro, quando as redes estiverem ligadas.
+3. Envie o endereço `https://aruasolucoes.com.br/painel`.
 
 ## Segundo fator do dono
 

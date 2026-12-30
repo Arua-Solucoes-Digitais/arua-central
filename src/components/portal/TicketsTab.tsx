@@ -13,7 +13,7 @@ import {
   type TicketStatus,
   type TicketSummary,
 } from "@/lib/portal/api";
-import { Empty, Feedback, StatusFilter } from "./ui";
+import { Conversation, Empty, Feedback, StatusFilter } from "./ui";
 import { messageOf, useLoad, when, useScrollIntoViewOnMobile } from "./use-load";
 
 export function TicketsTab() {
@@ -162,19 +162,7 @@ function TicketDetail({
           ))}
         </select>
       </label>
-      <ol aria-label="Conversa" className="grid max-h-[28rem] gap-3 overflow-y-auto">
-        {messages.data?.map((m) => (
-          <li
-            key={m.id}
-            className={`rounded-xl p-3 text-sm ${m.author_role === "owner" ? "ml-6 bg-primary text-primary-foreground" : "mr-6 bg-secondary text-primary"}`}
-          >
-            <p className="mb-1 text-xs opacity-80">
-              {m.author_role === "owner" ? "Aruá" : "Cliente"} · {when(m.created_at)}
-            </p>
-            <p className="whitespace-pre-line break-words">{m.body}</p>
-          </li>
-        ))}
-      </ol>
+      <Conversation messages={messages.data} viewer="owner" />
       <Feedback error={messages.error} />
       <form onSubmit={send} className="grid gap-2">
         <Label htmlFor="resposta">Responder</Label>

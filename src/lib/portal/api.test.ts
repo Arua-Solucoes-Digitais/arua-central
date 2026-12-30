@@ -7,6 +7,7 @@ import {
   passwordProblem,
   returnProblem,
   siteProblem,
+  ticketProblem,
   whatsappNumber,
   type ClientInput,
 } from "./api";
@@ -37,6 +38,22 @@ describe("validação do painel", () => {
       "exemplo.com.br",
     ])
       expect(siteProblem({ name: "Site", url })).toMatch(/https/);
+  });
+});
+
+describe("chamado do cliente", () => {
+  const ticket = {
+    subject: "Trocar foto",
+    body: "A da capa",
+    site_id: "",
+    priority: "normal",
+  } as const;
+  it("exige assunto e mensagem dentro dos limites do banco", () => {
+    expect(ticketProblem(ticket)).toBeNull();
+    expect(ticketProblem({ ...ticket, subject: "  " })).toMatch(/assunto/);
+    expect(ticketProblem({ ...ticket, subject: "a".repeat(151) })).toMatch(/150/);
+    expect(ticketProblem({ ...ticket, body: " " })).toMatch(/precisa/);
+    expect(ticketProblem({ ...ticket, body: "a".repeat(4001) })).toMatch(/4000/);
   });
 });
 
