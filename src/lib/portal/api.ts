@@ -1,0 +1,395 @@
+// Painel do dono (fase 2 da Área do cliente): acesso ao banco da Aruá Central no Supabase.
+// Só a chave pública vai ao navegador. Quem pode o quê é decidido pelo banco (regras de acesso em
+// supabase/migrations); estas funções só montam as consultas e traduzem os erros.
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+const url = import.meta.env.VITE_SUPABASE_URL ?? "";
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "";
+
+export const PORTAL_ENABLED = url !== "" && key !== "";
+
+let client: SupabaseClient | undefined;
+
+/** Só no navegador (efeitos e cliques), nunca durante a renderização no servidor. */
+export function portal(): SupabaseClient {
+  if (!PORTAL_ENABLED) throw new Error("Painel indisponível neste ambiente.");
+  client ??= createClient(url, key, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: false,
+      storageKey: "arua-painel",
+    },
+  });
+  return client;
+}
+
+// ---------------------------------------------------------------- tipos
+export const PLANS = {
+  essencial: "Essencial",
+  "negocio-redes": "Negócio + Redes",
+  profissional: "Digital Profissional",
+  outro: "Outro",
+} as const;
+export type Plan = keyof typeof PLANS;
+
+export const TICKET_STATUS = {
+  aberto: "Aberto",
+  em_andamento: "Em andamento",
+  aguardando_cliente: "Aguardando o cliente",
+  resolvido: "Resolvido",
+} as const;
+export type TicketStatus = keyof typeof TICKET_STATUS;
+
+export const COMMENT_STATUS = {
+  pendente: "Pendente",
+  aprovado: "Aprovado",
+  recusado: "Recusado",
+} as const;
+export type CommentStatus = keyof typeof COMMENT_STATUS;
+
+export const CONTACT_STATUS = {
+  novo: "Novo",
+  respondido: "Respondido",
+  arquivado: "Arquivado",
+} as const;
+export type ContactStatus = keyof typeof CONTACT_STATUS;
+
+export type Session =
+  { status: "signedOut" } | { status: "signedIn"; email: string; role: "owner" | "client" | null };
+
+export type Client = {
+  id: string;
+  name: string;
+  contact_name: string;
+  email: string;
+  phone: string;
+  plan: Plan;
+  status: "ativo" | "inativo";
+  created_at: string;
+};
+export type ClientInput = Omit<Client, "id" | "created_at">;
+
+export type Site = { id: string; client_id: string; name: string; url: string; monitored: boolean };
+export type SiteInput = Omit<Site, "id">;
+
+export type Check = {
+  site_id: string;
+  ok: boolean;
+  http_status: number | null;
+  checked_at: string;
+};
+
+export type TicketSummary = {
+  id: string;
+  subject: string;
+  status: TicketStatus;
+  priority: "normal" | "urgente";
+  updated_at: string;
+  client: string;
+  site: string | null;
+};
+export type Message = {
+  id: number;
+  author_role: "owner" | "client";
+  body: string;
+  created_at: string;
+};
+
+export type Comment = {
+  id: string;
+  name: string;
+  company: string;
+  comment: string;
+  status: CommentStatus;
+  created_at: string;
+};
+export type Contact = {
+  id: string;
+  topic: string;
+  name: string;
+  phone: string;
+  message: string;
+  status: ContactStatus;
+  created_at: string;
+};
+
+// ---------------------------------------------------------------- validação (espelha o banco)
+export const LIMITS = {
+  clientName: 120,
+  contactName: 120,
+  email: 160,
+  phone: 30,
+  notes: 5000,
+  siteName: 120,
+  url: 300,
+  message: 4000,
+} as const;
+
+export function clientProblem(c: ClientInput): string | null {
+  if (!c.name.trim()) return "Informe o nome do cliente.";
+  if (c.name.trim().length > LIMITS.clientName)
+    return `Use até ${LIMITS.clientName} caracteres no nome.`;
+  if (c.contact_name.length > LIMITS.contactName) return "Nome do contato muito longo.";
+  if (c.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c.email.trim())) return "E-mail inválido.";
+  if (c.email.length > LIMITS.email) return "E-mail muito longo.";
+  if (c.phone.length > LIMITS.phone) return "Telefone muito longo.";
+  if (!(c.plan in PLANS)) return "Escolha um plano.";
+  return null;
+}
+
+export function siteProblem(s: Pick<SiteInput, "name" | "url">): string | null {
+  if (!s.name.trim()) return "Informe o nome do site.";
+  if (s.name.trim().length > LIMITS.siteName)
+    return `Use até ${LIMITS.siteName} caracteres no nome.`;
+  if (!/^https:\/\/[^\s]+$/.test(s.url.trim())) return "O endereço precisa começar com https://";
+  if (s.url.trim().length > LIMITS.url) return "Endereço muito longo.";
+  return null;
+}
+
+/** O site guarda o telefone como a pessoa digitou (em geral só DDD + número); o WhatsApp exige o código do país. */
+export function whatsappNumber(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length === 10 || digits.length === 11 ? `55${digits}` : digits;
+}
+
+// ---------------------------------------------------------------- erros
+type DbError = { code?: string; message?: string } | null;
+
+/** Traduz o erro do banco para uma mensagem que o dono entenda. Nunca repassa detalhes técnicos. */
+export function friendly(error: DbError): string {
+  switch (error?.code) {
+    case "42501":
+      return "Sem permissão para isso.";
+    case "22023":
+      return "Dados inválidos. Confira os campos.";
+    case "23514":
+      return "Algum campo está fora do formato aceito.";
+    case "23505":
+      return "Já existe um registro igual.";
+    case "54000":
+      return "Limite de envios atingido. Tente de novo mais tarde.";
+    case "P0002":
+      return error.message?.startsWith("conta não encontrada")
+        ? "Conta não encontrada. Crie primeiro em Authentication → Users, no painel do Supabase."
+        : "Registro não encontrado.";
+    default:
+      return "Não foi possível concluir agora. Tente de novo.";
+  }
+}
+
+async function run<T>(query: PromiseLike<{ data: T | null; error: DbError }>): Promise<T> {
+  const { data, error } = await query;
+  if (error) throw new Error(friendly(error));
+  return data as T;
+}
+
+// ---------------------------------------------------------------- sessão
+export async function readSession(): Promise<Session> {
+  const sb = portal();
+  const { data } = await sb.auth.getSession();
+  const user = data.session?.user;
+  if (!user) return { status: "signedOut" };
+  const role = await run<string | null>(sb.rpc("portal_role"));
+  return {
+    status: "signedIn",
+    email: user.email ?? "",
+    role: role === "owner" || role === "client" ? role : null,
+  };
+}
+
+export async function signIn(email: string, password: string): Promise<void> {
+  const { error } = await portal().auth.signInWithPassword({ email: email.trim(), password });
+  // Mensagem única de propósito: não revela se o e-mail existe.
+  if (error) throw new Error("E-mail ou senha incorretos.");
+}
+
+export async function signOut(): Promise<void> {
+  await portal().auth.signOut();
+}
+
+// ---------------------------------------------------------------- chamados
+type TicketRow = Omit<TicketSummary, "client" | "site"> & {
+  clients: { name: string } | null;
+  sites: { name: string } | null;
+};
+
+export async function listTickets(status: TicketStatus | "todos"): Promise<TicketSummary[]> {
+  let q = portal()
+    .from("tickets")
+    .select("id,subject,status,priority,updated_at,clients(name),sites(name)")
+    .order("updated_at", { ascending: false })
+    .limit(200);
+  if (status !== "todos") q = q.eq("status", status);
+  // Sem tipos gerados do banco, a biblioteca supõe listas; numa relação N:1 a API devolve um objeto.
+  const rows = await run(q.overrideTypes<TicketRow[], { merge: false }>());
+  return rows.map(({ clients, sites, ...t }) => ({
+    ...t,
+    client: clients?.name ?? "",
+    site: sites?.name ?? null,
+  }));
+}
+
+export async function listMessages(ticketId: string): Promise<Message[]> {
+  return run<Message[]>(
+    portal()
+      .from("ticket_messages")
+      .select("id,author_role,body,created_at")
+      .eq("ticket_id", ticketId)
+      .order("created_at", { ascending: true }),
+  );
+}
+
+export async function replyTicket(ticketId: string, body: string): Promise<void> {
+  const text = body.trim();
+  if (!text) throw new Error("Escreva a resposta.");
+  if (text.length > LIMITS.message) throw new Error(`Use até ${LIMITS.message} caracteres.`);
+  await run(portal().rpc("post_message", { p_ticket_id: ticketId, p_body: text }));
+}
+
+export async function setTicketStatus(ticketId: string, status: TicketStatus): Promise<void> {
+  await run(portal().rpc("set_ticket_status", { p_ticket_id: ticketId, p_status: status }));
+}
+
+// ---------------------------------------------------------------- clientes e sites
+export async function listClients(): Promise<Client[]> {
+  return run<Client[]>(
+    portal()
+      .from("clients")
+      .select("id,name,contact_name,email,phone,plan,status,created_at")
+      .order("name"),
+  );
+}
+
+const cleanClient = (c: ClientInput): ClientInput => ({
+  name: c.name.trim(),
+  contact_name: c.contact_name.trim(),
+  email: c.email.trim(),
+  phone: c.phone.trim(),
+  plan: c.plan,
+  status: c.status,
+});
+
+export async function saveClient(c: ClientInput, id?: string): Promise<string> {
+  const problem = clientProblem(c);
+  if (problem) throw new Error(problem);
+  const sb = portal().from("clients");
+  const row = await run<{ id: string }>(
+    id
+      ? sb.update(cleanClient(c)).eq("id", id).select("id").single()
+      : sb.insert(cleanClient(c)).select("id").single(),
+  );
+  return row.id;
+}
+
+export async function deleteClient(id: string): Promise<void> {
+  await run(portal().from("clients").delete().eq("id", id));
+}
+
+export async function readNotes(clientId: string): Promise<string> {
+  const rows = await run<{ notes: string }[]>(
+    portal().from("client_notes").select("notes").eq("client_id", clientId),
+  );
+  return rows[0]?.notes ?? "";
+}
+
+export async function saveNotes(clientId: string, notes: string): Promise<void> {
+  if (notes.length > LIMITS.notes) throw new Error(`Use até ${LIMITS.notes} caracteres.`);
+  await run(
+    portal()
+      .from("client_notes")
+      .upsert({ client_id: clientId, notes, updated_at: new Date().toISOString() }),
+  );
+}
+
+export async function listSites(clientId: string): Promise<Site[]> {
+  return run<Site[]>(
+    portal()
+      .from("sites")
+      .select("id,client_id,name,url,monitored")
+      .eq("client_id", clientId)
+      .order("created_at"),
+  );
+}
+
+export async function saveSite(s: SiteInput, id?: string): Promise<void> {
+  const problem = siteProblem(s);
+  if (problem) throw new Error(problem);
+  const row = {
+    client_id: s.client_id,
+    name: s.name.trim(),
+    url: s.url.trim(),
+    monitored: s.monitored,
+  };
+  const sb = portal().from("sites");
+  await run(id ? sb.update(row).eq("id", id) : sb.insert(row));
+}
+
+export async function deleteSite(id: string): Promise<void> {
+  await run(portal().from("sites").delete().eq("id", id));
+}
+
+/** Última verificação de cada site (preenchida pelo monitoramento, na fase 4). */
+export async function latestChecks(siteIds: string[]): Promise<Record<string, Check>> {
+  if (!siteIds.length) return {};
+  const rows = await run<Check[]>(
+    portal()
+      .from("site_checks")
+      .select("site_id,ok,http_status,checked_at")
+      .in("site_id", siteIds)
+      .order("checked_at", { ascending: false })
+      .limit(siteIds.length * 20),
+  );
+  const latest: Record<string, Check> = {};
+  for (const r of rows) latest[r.site_id] ??= r;
+  return latest;
+}
+
+export async function countLinkedAccounts(clientId: string): Promise<number> {
+  const rows = await run<{ id: string }[]>(
+    portal().from("portal_users").select("id").eq("client_id", clientId),
+  );
+  return rows.length;
+}
+
+export async function linkUser(email: string, clientId: string): Promise<void> {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) throw new Error("E-mail inválido.");
+  await run(portal().rpc("link_client_user", { p_email: email.trim(), p_client_id: clientId }));
+}
+
+// ---------------------------------------------------------------- moderação
+export async function listComments(status: CommentStatus | "todos"): Promise<Comment[]> {
+  let q = portal()
+    .from("client_comments")
+    .select("id,name,company,comment,status,created_at")
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (status !== "todos") q = q.eq("status", status);
+  return run<Comment[]>(q);
+}
+
+export async function setCommentStatus(id: string, status: CommentStatus): Promise<void> {
+  await run(portal().from("client_comments").update({ status }).eq("id", id));
+}
+
+export async function deleteComment(id: string): Promise<void> {
+  await run(portal().from("client_comments").delete().eq("id", id));
+}
+
+export async function listContacts(status: ContactStatus | "todos"): Promise<Contact[]> {
+  let q = portal()
+    .from("contact_requests")
+    .select("id,topic,name,phone,message,status,created_at")
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (status !== "todos") q = q.eq("status", status);
+  return run<Contact[]>(q);
+}
+
+export async function setContactStatus(id: string, status: ContactStatus): Promise<void> {
+  await run(portal().from("contact_requests").update({ status }).eq("id", id));
+}
+
+export async function deleteContact(id: string): Promise<void> {
+  await run(portal().from("contact_requests").delete().eq("id", id));
+}

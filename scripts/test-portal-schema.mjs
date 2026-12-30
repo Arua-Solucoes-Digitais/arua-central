@@ -53,11 +53,20 @@ await db.exec(`
 `);
 // Sem argumento, testa a migração do repositório; com um caminho, testa aquele arquivo (usado para provar
 // que o teste pega erros: ver "mutações" em docs/PORTAL.md).
-const migrations = readdirSync("supabase/migrations").filter((f) =>
-  f.endsWith("_client_portal.sql"),
-);
-if (migrations.length !== 1) throw new Error("migração da área do cliente não encontrada");
-await db.exec(readFileSync(process.argv[2] ?? join("supabase/migrations", migrations[0]), "utf8"));
+// Todas as migrações, na ordem do nome (como o Supabase aplica). Com um caminho de argumento, a migração da
+// área do cliente é trocada por aquele arquivo (usado para provar que o teste pega erros).
+const migrations = readdirSync("supabase/migrations")
+  .filter((f) => f.endsWith(".sql"))
+  .sort();
+if (!migrations.some((f) => f.endsWith("_client_portal.sql")))
+  throw new Error("migração da área do cliente não encontrada");
+for (const f of migrations) {
+  const file =
+    process.argv[2] && f.endsWith("_client_portal.sql")
+      ? process.argv[2]
+      : join("supabase/migrations", f);
+  await db.exec(readFileSync(file, "utf8"));
+}
 
 await db.exec(`
   insert into auth.users values ('${ID.owner}','dono@exemplo.invalid'),('${ID.a}','ana@exemplo.invalid'),
@@ -499,6 +508,67 @@ check(
       `insert into public.portal_users (id, role) values ('${ID.stranger}','owner') returning id`,
     ),
   ),
+);
+
+console.log("\n— Moderação (comentários e contatos) —");
+await db.exec(`
+  insert into public.client_comments (name, comment, consent) values ('Visitante', 'Comentário para moderar.', true);
+  insert into public.contact_requests (topic, name, phone, message, consent) values ('orcamento', 'Lead', '38999990000', 'Quero um site', true);
+`);
+for (const [who, label] of [
+  ["anon", "visitante"],
+  ["a", "cliente"],
+  ["stranger", "conta sem vínculo"],
+]) {
+  check(`${label} não lê comentários`, [0, "negado"].includes(await count(who, "client_comments")));
+  check(`${label} não lê contatos`, [0, "negado"].includes(await count(who, "contact_requests")));
+}
+check(
+  "cliente não aprova comentário",
+  blocked(await as("a", `update public.client_comments set status='aprovado' returning id`)),
+);
+check(
+  "cliente não apaga contato",
+  blocked(await as("a", `delete from public.contact_requests returning id`)),
+);
+check(
+  "visitante não aprova comentário",
+  !!(await as("anon", `update public.client_comments set status='aprovado' returning id`)).error,
+);
+check(
+  "dono lê comentários e contatos",
+  (await count("owner", "client_comments")) === 1 &&
+    (await count("owner", "contact_requests")) === 1,
+);
+const approved = await as(
+  "owner",
+  `update public.client_comments set status='aprovado' returning status, reviewed_at is not null as revisado`,
+);
+check(
+  "dono aprova e a data de revisão é registrada",
+  approved.rows?.[0]?.status === "aprovado" && approved.rows[0].revisado === true,
+  approved.error?.message,
+);
+check(
+  "dono não altera o texto do comentário",
+  denied(await as("owner", `update public.client_comments set comment='trocado' returning id`)),
+);
+check(
+  "dono não altera nome nem telefone do contato",
+  denied(await as("owner", `update public.contact_requests set phone='00000000000' returning id`)),
+);
+check(
+  "dono recusa situação inventada",
+  !!(await as("owner", `update public.client_comments set status='sumiu' returning id`)).error,
+);
+check(
+  "dono marca contato como respondido",
+  (await as("owner", `update public.contact_requests set status='respondido' returning status`))
+    .rows?.[0]?.status === "respondido",
+);
+check(
+  "dono apaga contato (pedido de exclusão)",
+  !!(await as("owner", `delete from public.contact_requests returning id`)).rows?.length,
 );
 
 console.log("\n— Remoção de acesso e de cliente —");

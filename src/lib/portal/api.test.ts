@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { clientProblem, friendly, siteProblem, whatsappNumber, type ClientInput } from "./api";
+
+const client: ClientInput = {
+  name: "Loja Exemplo",
+  contact_name: "",
+  email: "",
+  phone: "",
+  plan: "essencial",
+  status: "ativo",
+};
+
+describe("validação do painel", () => {
+  it("aceita cliente só com nome e recusa nome vazio ou e-mail inválido", () => {
+    expect(clientProblem(client)).toBeNull();
+    expect(clientProblem({ ...client, name: "   " })).toMatch(/nome/);
+    expect(clientProblem({ ...client, email: "sem-arroba" })).toMatch(/E-mail/);
+    expect(clientProblem({ ...client, name: "a".repeat(121) })).toMatch(/120/);
+  });
+
+  it("só aceita site com https", () => {
+    expect(siteProblem({ name: "Site", url: "https://exemplo.com.br" })).toBeNull();
+    for (const url of [
+      "http://exemplo.com.br",
+      "javascript:alert(1)",
+      "https://",
+      "exemplo.com.br",
+    ])
+      expect(siteProblem({ name: "Site", url })).toMatch(/https/);
+  });
+});
+
+describe("whatsappNumber", () => {
+  it("põe o código do Brasil só quando falta", () => {
+    expect(whatsappNumber("38999990000")).toBe("5538999990000");
+    expect(whatsappNumber("(38) 3222-0000")).toBe("553832220000");
+    expect(whatsappNumber("5538999990000")).toBe("5538999990000");
+  });
+});
+
+describe("mensagens de erro", () => {
+  it("traduz os códigos do banco", () => {
+    expect(friendly({ code: "42501", message: "x" })).toMatch(/permissão/);
+    expect(friendly({ code: "P0002", message: "conta não encontrada: crie primeiro" })).toMatch(
+      /Supabase/,
+    );
+    expect(friendly({ code: "P0002", message: "cliente não encontrado" })).toBe(
+      "Registro não encontrado.",
+    );
+  });
+
+  it("não repassa detalhe técnico de erro desconhecido", () => {
+    expect(friendly({ code: "XX000", message: "relation secreta" })).not.toContain("secreta");
+    expect(friendly(null)).toMatch(/Tente de novo/);
+  });
+});
