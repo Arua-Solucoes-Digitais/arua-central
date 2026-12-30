@@ -88,12 +88,12 @@ function SupportPage() {
             <ContactForm defaultTopic="suporte" prefix="suporte-" />
           </div>
           {hasContactDetails() && (
-            <aside aria-labelledby="direto-title" className="h-fit rounded-2xl bg-secondary p-6">
+            <div aria-labelledby="direto-title" className="h-fit rounded-2xl bg-secondary p-6">
               <h3 id="direto-title" className="mb-4 text-lg font-semibold text-primary">
                 {support.directTitle}
               </h3>
               <ContactDetails />
-            </aside>
+            </div>
           )}
         </div>
       </section>

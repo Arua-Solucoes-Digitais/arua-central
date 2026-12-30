@@ -30,6 +30,13 @@ arquivos do Worker `arua-central`. Não há servidor nem banco: o contato abre o
   computador, no `.env.local` (fora do Git). Na publicação automática, em Worker → Settings → Build →
   *Variables and secrets*. **Sem elas o site sai sem a opção de guardar o contato** (o WhatsApp continua).
   Nunca use a chave secreta (`sb_secret_…` ou `service_role`).
+- **Comentários de clientes:** chegam como `pendente` em `client_comments` (Table Editor do Supabase). Para
+  publicar, mude `status` para `aprovado`; para esconder, `recusado`. O site mostra os 12 aprovados mais
+  novos. Limites: 10 por hora, 40 por dia e no máximo 100 pendentes.
+- **Banco pausado:** projetos gratuitos do Supabase pausam sem uso (aconteceu em dezembro de 2026, sem aviso).
+  Para reativar: painel do Supabase → projeto → *Restore project*. O workflow *Banco do site (verificação)*
+  roda todo dia, mantém o projeto ativo e avisa por e-mail se ele parar. Ele usa as variáveis do repositório
+  `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` (Settings → Secrets and variables → Actions → Variables).
 - **Ver os contatos:** painel do Supabase → Table Editor → `contact_requests` (coluna `status` para
   acompanhar). Para excluir os dados de alguém que pediu, apague a linha.
 - Limites contra spam: 3 por telefone e 30 no total por hora, 150 por dia. Quem enviar muitos pedidos falsos

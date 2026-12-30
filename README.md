@@ -48,7 +48,7 @@ O pedido fica registrado no painel ao chegar no resumo. Ele nunca confirma a res
 
 ## Portfólio ao vivo e seus outros produtos
 
-Cada produto seu (ou trabalho para cliente) é um **projeto** em Área restrita → Projetos, com tipo (produto da Aruá ou case de cliente), categoria, cliente e resultados. Produtos aparecem na página inicial; todos os publicados aparecem no portfólio.
+Cada produto seu (ou trabalho para cliente) é um **projeto** em Área restrita → Projetos, com tipo (produto da Aruá ou case de cliente), categoria, cliente e resultados. Todos os publicados aparecem no portfólio. A página inicial mostra os produtos por tipo de negócio (lojas, restaurantes e hospedagens), definidos em `segments`, em `src/content/site.ts`.
 
 Quando um projeto estiver hospedado, cadastre onde ele roda em **Área restrita → Sistemas no ar** (produção, demonstração ou homologação). Situações:
 
