@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildMail, sendNotices, type Env, type Notice } from "./owner-notices";
+import worker, { buildMail, sendNotices, type Notice } from "./owner-notices";
+import type { Env } from "./rpc";
 
 const notice = (n: Partial<Notice> = {}): Notice => ({
   id: 1,
@@ -21,10 +22,17 @@ describe("texto do aviso", () => {
       notice(),
       notice({ id: 2, kind: "resposta", subject: "Fora do ar", priority: "urgente" }),
     ]);
-    expect(mail.subject).toBe("[URGENTE] 2 chamados com novidade");
+    expect(mail.subject).toBe("[URGENTE] 2 novidades na Área do cliente");
     expect(mail.text.split("\n")[0]).toBe(
       "- [URGENTE] Resposta do cliente: Loja Exemplo - Fora do ar",
     );
+  });
+  it("queda e volta de site têm título próprio", () => {
+    const site = { subject: "Loja (https://loja.exemplo)" };
+    expect(buildMail([notice({ ...site, kind: "queda", priority: "urgente" })]).subject).toBe(
+      "[URGENTE] Site fora do ar: Loja Exemplo - Loja (https://loja.exemplo)",
+    );
+    expect(buildMail([notice({ ...site, kind: "volta" })]).subject).toMatch(/^Site voltou ao ar/);
   });
   it("quebra de linha no assunto não cria linhas no e-mail", () => {
     const mail = buildMail([notice({ subject: "Oi\r\nBcc: x@exemplo.invalid" })]);
@@ -74,6 +82,17 @@ describe("envio", () => {
     const { env, calls } = setup([notice()], vi.fn().mockRejectedValue(new Error("falhou")));
     await expect(sendNotices(env)).rejects.toThrow("falhou");
     expect(calls).toHaveLength(1);
+  });
+  it("falha na verificação dos sites não segura os avisos, mas aparece como erro", async () => {
+    const { env, send } = setup([notice()]);
+    const original = fetch;
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) =>
+      url.endsWith("claim_site_checks")
+        ? Promise.resolve(new Response(null, { status: 500 }))
+        : original(url, init),
+    );
+    await expect(worker.scheduled(null, env)).rejects.toThrow("claim_site_checks: HTTP 500");
+    expect(send).toHaveBeenCalledOnce();
   });
   it("erro do banco não envia e não expõe o corpo", async () => {
     const { env, send } = setup([notice()], undefined, 403);

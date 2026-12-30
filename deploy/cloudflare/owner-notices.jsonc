@@ -1,9 +1,11 @@
-// Worker dos avisos por e-mail (docs/PORTAL.md, "Avisos por e-mail"). Separado do site: publicar um não mexe no outro.
+// Worker dos avisos por e-mail e da verificação dos sites (docs/PORTAL.md). Separado do site: publicar um não mexe no outro.
 // Segredos (nunca aqui): SUPABASE_PUBLISHABLE_KEY, NOTICE_KEY e OWNER_EMAIL, com "wrangler secret put".
 {
   "name": "arua-avisos",
   "main": "../../src/worker/owner-notices.ts",
   "compatibility_date": "2026-11-01",
+  // Sites no mesmo domínio são abertos como um visitante abriria.
+  "compatibility_flags": ["global_fetch_strictly_public"],
   "workers_dev": false,
   "preview_urls": false,
   "triggers": { "crons": ["*/5 * * * *"] },

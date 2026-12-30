@@ -4,13 +4,13 @@ Visão: cada cliente entra com a própria conta, vê o estado do próprio site e
 o dono cadastra clientes e sites e atende os chamados. Banco: projeto Supabase da Aruá Central, **separado**
 das lojas dos clientes. Site público e painéis: aplicação estática na Cloudflare, falando com o Supabase.
 
-| Fase | Entrega                                                                                          | Situação                                                |
-| ---- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
-| 1    | Banco, permissões e testes                                                                       | Feita e aplicada no Supabase em 30/12/2026              |
-| 2    | Painel do dono (`/painel`): chamados, clientes, sites, comentários e contatos                    | Feita e no ar desde 30/12/2026                          |
-| 3    | Painel do cliente (`/painel`, conta de cliente): sites e chamados                                | Feita; sem migração. O estado "no ar" depende da fase 4 |
-| 4    | Monitoramento: verificador agendado grava `site_checks`                                          | A fazer                                                 |
-| 5    | Avisos ao dono por e-mail: chamado novo e resposta de cliente (queda de site entra com a fase 4) | Código pronto; falta ligar (ver "Avisos por e-mail")    |
+| Fase | Entrega                                                                       | Situação                                                                         |
+| ---- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 1    | Banco, permissões e testes                                                    | Feita e aplicada no Supabase em 30/12/2026                                       |
+| 2    | Painel do dono (`/painel`): chamados, clientes, sites, comentários e contatos | Feita e no ar desde 30/12/2026                                                   |
+| 3    | Painel do cliente (`/painel`, conta de cliente): sites e chamados             | Feita e no ar desde 30/12/2026                                                   |
+| 4    | Verificação dos sites a cada 5 minutos, com aviso de queda e de volta         | Código pronto; falta aplicar a migração `*_site_monitor.sql` e publicar o Worker |
+| 5    | Avisos ao dono por e-mail: chamado novo e resposta de cliente                 | Feita e no ar desde 30/12/2026                                                   |
 
 ## O que o banco garante
 
@@ -22,7 +22,7 @@ das lojas dos clientes. Site público e painéis: aplicação estática na Cloud
 - Limites: 5 chamados por hora e 20 por dia por cliente; 60 mensagens por hora por conta e 120 por cliente
   (o dono tem 600). Envios simultâneos entram em fila, então não furam o limite.
 - Contas de login: o dono cria em _Authentication → Users_ e liga a um cliente com `link_client_user()`.
-- `site_checks` só será escrito pelo verificador (fase 4), nunca por clientes.
+- `site_checks` só é escrito pelo verificador, nunca por clientes.
 
 ## Painel do dono (`/painel`)
 
@@ -50,6 +50,17 @@ das lojas dos clientes. Site público e painéis: aplicação estática na Cloud
    cliente". Com Google ou Facebook: basta o e-mail no cadastro, quando as redes estiverem ligadas.
 3. Envie o endereço `https://aruasolucoes.com.br/painel`.
 
+## Verificação dos sites
+
+- O mesmo Worker abre cada site acompanhado a cada 5 minutos, até 20 por rodada (`src/worker/site-monitor.ts`). Com
+  mais de 20 sites, eles se revezam e cada um é visto com menos frequência.
+- Fora do ar = erro 4xx/5xx, sem conexão ou mais de 10 segundos. 401, 403 e 429 contam como no ar: o servidor
+  respondeu, só recusou o robô.
+- Aviso só depois de duas falhas seguidas (perto de 10 minutos) e um só quando o site volta. Site pausado ou de
+  cliente inativo não é verificado.
+- Limite: confere se a página inicial responde, não se a loja vende ou se o formulário funciona.
+- Os resultados ficam guardados por 30 dias. O painel não mostra como atual um resultado com mais de uma hora.
+
 ## Avisos por e-mail
 
 - Mensagem de cliente entra na fila `private.owner_notices` (só o número do chamado). O Worker `arua-avisos`
@@ -58,13 +69,14 @@ das lojas dos clientes. Site público e painéis: aplicação estática na Cloud
   entre enviar e confirmar, o mesmo aviso pode chegar duas vezes.
 - O Worker não tem a chave secreta do Supabase: usa a pública e uma chave só dele, da qual o banco guarda o hash.
 - Custo: zero enquanto o destino for um endereço verificado na conta da Cloudflare.
-- Falhas aparecem em Cloudflare → Workers → `arua-avisos` → Logs. **Ninguém é avisado se o próprio aviso parar.**
+- Falhas aparecem em Cloudflare → Workers → `arua-avisos` → Logs. Se o Worker
+  parar, a rotina diária "Banco do site (verificação)" falha e o GitHub avisa por e-mail.
 
-Ligar (uma vez; cada passo muda algo externo e precisa da aprovação do dono):
+Já ligado em 30/12/2026, com e-mail de teste enviado pelo caminho real. Para refazer do zero (cada passo muda algo externo e precisa da aprovação do dono):
 
 1. `npx wrangler email routing addresses create EMAIL-DO-DONO` e clicar no link de confirmação que chega.
 2. `npx wrangler email sending enable aruasolucoes.com.br`: cria registros de DNS só em `cf-bounce`; o MX nulo e o
-   SPF `-all` do domínio principal ficam como estão.
+   SPF `-all` do domínio principal ficam como estão. Agendamento novo leva até 15 minutos para começar a rodar.
 3. `npx supabase db push --remote` (migração `20261230230000_owner_notices.sql`).
 4. Gerar a chave (`openssl rand -hex 32`), gravar o hash em `private.notice_key` e a chave no Worker.
 5. `npm run deploy:notices` e `npx wrangler secret put NOME --config deploy/cloudflare/owner-notices.jsonc` para
@@ -122,7 +134,7 @@ npx supabase db push --remote
 npx supabase config diff && npx supabase config push   # fecha o cadastro público e exige senha de 10+
 ```
 
-O teste faz 186 verificações (visitante, conta sem vínculo, cliente, cliente inativo, acesso retirado e dono com e
+O teste faz 207 verificações (visitante, conta sem vínculo, cliente, cliente inativo, acesso retirado e dono com e
 sem segundo fator) e confere o catálogo: toda tabela com RLS, nenhuma função aberta ao visitante além das previstas
 (nas funções da fila de avisos, a chave do Worker decide). Os limites sob envios simultâneos são provados à parte, num PostgreSQL temporário de verdade
 (`npm run test:portal-race`; o PGlite atende uma conexão por vez e não reproduz corridas). Os dois rodam no CI.

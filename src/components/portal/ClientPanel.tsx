@@ -14,6 +14,7 @@ import {
   listTickets,
   openTicket,
   readOwnData,
+  siteStatus,
   replyTicket,
   setTicketStatus,
   type OwnData,
@@ -189,11 +190,7 @@ function OwnSites({ own }: { own: OwnData }) {
                 >
                   {s.url}
                 </a>
-                <p className="text-sm text-muted-foreground">
-                  {check
-                    ? `${check.ok ? "No ar" : "Fora do ar"} na verificação de ${when(check.checked_at)}`
-                    : "Ainda sem verificação automática"}
-                </p>
+                <p className="text-sm text-muted-foreground">{siteStatus(s, check)}</p>
               </li>
             );
           })}

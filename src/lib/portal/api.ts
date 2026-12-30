@@ -503,7 +503,21 @@ export async function deleteSite(id: string): Promise<void> {
   await run(portal().from("sites").delete().eq("id", id));
 }
 
-/** Última verificação de cada site (preenchida pelo monitoramento, na fase 4). */
+/** O verificador roda a cada 5 minutos; resultado com mais de uma hora não vale como situação atual. */
+export function siteStatus(
+  site: Pick<Site, "monitored">,
+  check: Check | undefined,
+  now = Date.now(),
+): string {
+  if (!site.monitored) return "Verificação pausada";
+  if (!check) return "Aguardando a primeira verificação";
+  const at = new Date(check.checked_at);
+  const time = at.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  if (now - at.getTime() > 60 * 60 * 1000) return `Sem verificação recente (última: ${time})`;
+  return `${check.ok ? "No ar" : "Fora do ar"} · verificado em ${time}`;
+}
+
+/** Última verificação de cada site (gravada pelo Worker arua-avisos). */
 export async function latestChecks(siteIds: string[]): Promise<Record<string, Check>> {
   if (!siteIds.length) return {};
   const rows = await run<Check[]>(
