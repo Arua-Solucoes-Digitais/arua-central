@@ -573,7 +573,9 @@ check(
 
 console.log("\n— Login com Google e Facebook —");
 await db.exec(`update public.clients set email='Ana@Exemplo.invalid' where id='${CLIENT.a}'`);
-await db.exec(`update public.clients set email='off@exemplo.invalid', status='inativo' where id='${CLIENT.off}'`);
+await db.exec(
+  `update public.clients set email='off@exemplo.invalid', status='inativo' where id='${CLIENT.off}'`,
+);
 const hook = async (email, provider) => {
   await db.exec("set role supabase_auth_admin");
   try {
