@@ -404,8 +404,9 @@ function Access({ clientId }: { clientId: string }) {
       <h3 className="font-semibold text-primary">Acesso do cliente</h3>
       <p className="text-sm text-muted-foreground">
         {linked.data ? `${linked.data} conta(s) com acesso. ` : "Nenhuma conta com acesso. "}
-        Crie a conta no painel do Supabase (Authentication → Users → Add user, com "Auto Confirm
-        User") e ligue pelo e-mail aqui.
+        Com o e-mail preenchido no cadastro acima, o cliente entra sozinho com Google ou Facebook.
+        Para login com senha, crie a conta no Supabase (Authentication → Users) e ligue pelo e-mail
+        aqui.
       </p>
       <div className="flex flex-col gap-2 sm:flex-row">
         <Label htmlFor="acesso-email" className="sr-only">

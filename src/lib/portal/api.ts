@@ -17,7 +17,9 @@ export function portal(): SupabaseClient {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
-      detectSessionInUrl: false,
+      // Volta do Google/Facebook: só um código de uso único na URL (PKCE), nunca o token.
+      flowType: "pkce",
+      detectSessionInUrl: true,
       storageKey: "arua-painel",
     },
   });
@@ -190,7 +192,8 @@ export async function readSession(): Promise<Session> {
   const { data } = await sb.auth.getSession();
   const user = data.session?.user;
   if (!user) return { status: "signedOut" };
-  const role = await run<string | null>(sb.rpc("portal_role"));
+  // Também liga a conta ao cliente cadastrado com o mesmo e-mail, no primeiro acesso.
+  const role = await run<string | null>(sb.rpc("claim_client_access"));
   return {
     status: "signedIn",
     email: user.email ?? "",
@@ -202,6 +205,40 @@ export async function signIn(email: string, password: string): Promise<void> {
   const { error } = await portal().auth.signInWithPassword({ email: email.trim(), password });
   // Mensagem única de propósito: não revela se o e-mail existe.
   if (error) throw new Error("E-mail ou senha incorretos.");
+}
+
+export const SOCIAL = { google: "Google", facebook: "Facebook" } as const;
+export type SocialProvider = keyof typeof SOCIAL;
+
+/** Redes ligadas no Supabase. O botão só aparece quando a rede está configurada lá. */
+export async function socialProviders(): Promise<SocialProvider[]> {
+  try {
+    const r = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } });
+    const { external } = (await r.json()) as { external?: Record<string, boolean> };
+    return (Object.keys(SOCIAL) as SocialProvider[]).filter((p) => external?.[p] === true);
+  } catch {
+    return [];
+  }
+}
+
+export async function signInWith(provider: SocialProvider): Promise<void> {
+  const { error } = await portal().auth.signInWithOAuth({
+    provider,
+    options: { redirectTo: `${window.location.origin}${window.location.pathname}` },
+  });
+  if (error) throw new Error("Não foi possível abrir o login agora. Tente de novo.");
+}
+
+/** Erro na volta da rede social. O texto da URL nunca é mostrado: qualquer um pode montar um link com ele. */
+export function returnProblem(location: string): string | null {
+  const u = new URL(location);
+  const read = (name: string) =>
+    u.searchParams.get(name) ?? new URLSearchParams(u.hash.slice(1)).get(name) ?? "";
+  if (!read("error") && !read("error_description")) return null;
+  if (read("error") === "access_denied" && !read("error_code")) return "Login cancelado.";
+  return read("error_description").includes("cadastro_nao_autorizado")
+    ? "Este e-mail ainda não tem acesso. Fale com a Aruá pelo WhatsApp para liberar."
+    : "Não foi possível entrar por essa rede. Tente de novo.";
 }
 
 export async function signOut(): Promise<void> {

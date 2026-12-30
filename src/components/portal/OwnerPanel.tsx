@@ -5,7 +5,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Logo } from "@/components/site/Shapes";
-import { PORTAL_ENABLED, readSession, signIn, signOut, type Session } from "@/lib/portal/api";
+import {
+  PORTAL_ENABLED,
+  SOCIAL,
+  readSession,
+  returnProblem,
+  signIn,
+  signInWith,
+  signOut,
+  socialProviders,
+  type Session,
+  type SocialProvider,
+} from "@/lib/portal/api";
+import { aruaWhatsapp, whatsappLinkProps } from "@/lib/arua-whatsapp";
 import { ClientsTab } from "./ClientsTab";
 import { CommentsTab, ContactsTab } from "./ModerationTabs";
 import { TicketsTab } from "./TicketsTab";
@@ -14,9 +26,16 @@ import { messageOf } from "./use-load";
 // Painel do dono. O banco decide o acesso: aqui só escolhemos o que mostrar para cada papel.
 export function OwnerPanelPage() {
   const [session, setSession] = useState<Session | "loading" | "failed">("loading");
+  const [notice, setNotice] = useState("");
   const refresh = () => void readSession().then(setSession, () => setSession("failed"));
   useEffect(() => {
-    if (PORTAL_ENABLED) refresh();
+    if (!PORTAL_ENABLED) return;
+    const problem = returnProblem(window.location.href);
+    if (problem) {
+      setNotice(problem);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+    refresh();
   }, []);
 
   if (!PORTAL_ENABLED)
@@ -43,7 +62,7 @@ export function OwnerPanelPage() {
   if (session.status === "signedOut")
     return (
       <Shell>
-        <Login onDone={refresh} />
+        <Login onDone={refresh} notice={notice} />
       </Shell>
     );
 
@@ -131,10 +150,12 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Login({ onDone }: { onDone: () => void }) {
+function Login({ onDone, notice }: { onDone: () => void; notice: string }) {
+  const [providers, setProviders] = useState<SocialProvider[]>([]);
+  useEffect(() => void socialProviders().then(setProviders), []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(notice);
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -183,6 +204,31 @@ function Login({ onDone }: { onDone: () => void }) {
       <Button type="submit" disabled={busy || !email || !password}>
         {busy ? "Entrando…" : "Entrar"}
       </Button>
+      {providers.length > 0 && (
+        <div className="grid gap-2 border-t border-border pt-4">
+          <p className="text-sm text-muted-foreground">Ou entre com a conta que você já usa:</p>
+          {providers.map((p) => (
+            <Button
+              key={p}
+              type="button"
+              variant="outline"
+              onClick={() => void signInWith(p).catch((e: unknown) => setError(messageOf(e)))}
+            >
+              Entrar com {SOCIAL[p]}
+            </Button>
+          ))}
+        </div>
+      )}
+      <p className="text-sm text-muted-foreground">
+        O acesso é liberado pela Aruá.{" "}
+        <a
+          href={aruaWhatsapp("Olá! Quero acesso à Área do cliente da Aruá.")}
+          {...whatsappLinkProps}
+          className="font-medium text-primary underline underline-offset-4"
+        >
+          Pedir acesso
+        </a>
+      </p>
     </form>
   );
 }

@@ -39,12 +39,12 @@ const SITE = {
 // Ambiente parecido com o do Supabase: papéis, schema auth e privilégios padrão generosos (o que a
 // migração precisa desfazer).
 await db.exec(`
-  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role supabase_auth_admin nologin;
   create schema auth;
-  create table auth.users (id uuid primary key, email text);
+  create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz default now());
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-  grant usage on schema auth, public to anon, authenticated, service_role;
+  grant usage on schema auth, public to anon, authenticated, service_role, supabase_auth_admin;
   grant execute on function auth.uid() to anon, authenticated;
   grant select on auth.users to service_role;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
@@ -69,7 +69,7 @@ for (const f of migrations) {
 }
 
 await db.exec(`
-  insert into auth.users values ('${ID.owner}','dono@exemplo.invalid'),('${ID.a}','ana@exemplo.invalid'),
+  insert into auth.users (id, email) values ('${ID.owner}','dono@exemplo.invalid'),('${ID.a}','ana@exemplo.invalid'),
     ('${ID.b}','beto@exemplo.invalid'),('${ID.off}','off@exemplo.invalid'),('${ID.stranger}','intruso@exemplo.invalid');
   insert into public.clients (id, name, status) values ('${CLIENT.a}','Loja da Ana','ativo'),('${CLIENT.b}','Pousada do Beto','ativo'),('${CLIENT.off}','Cliente inativo','inativo');
   insert into public.client_notes values ('${CLIENT.a}','nota interna sobre a Ana', now());
@@ -570,6 +570,79 @@ check(
   "dono apaga contato (pedido de exclusão)",
   !!(await as("owner", `delete from public.contact_requests returning id`)).rows?.length,
 );
+
+console.log("\n— Login com Google e Facebook —");
+await db.exec(`update public.clients set email='Ana@Exemplo.invalid' where id='${CLIENT.a}'`);
+await db.exec(`update public.clients set email='off@exemplo.invalid', status='inativo' where id='${CLIENT.off}'`);
+const hook = async (email, provider) => {
+  await db.exec("set role supabase_auth_admin");
+  try {
+    const event = JSON.stringify({ user: { email, app_metadata: { provider } } });
+    const r = await db.query("select public.hook_only_registered_clients($1::jsonb) as v", [event]);
+    return r.rows[0].v.error ? "recusa" : "aceita";
+  } finally {
+    await db.exec("reset role");
+  }
+};
+check(
+  "cliente cadastrado entra com Google e Facebook",
+  (await hook("ana@exemplo.invalid", "google")) === "aceita" &&
+    (await hook("ANA@exemplo.invalid", "facebook")) === "aceita",
+);
+check(
+  "e-mail não cadastrado é recusado",
+  (await hook("curioso@exemplo.invalid", "google")) === "recusa",
+);
+check("cliente inativo é recusado", (await hook("off@exemplo.invalid", "google")) === "recusa");
+check(
+  "cadastro por senha é recusado mesmo com e-mail de cliente",
+  (await hook("ana@exemplo.invalid", "email")) === "recusa",
+);
+check("outro provedor é recusado", (await hook("ana@exemplo.invalid", "azure")) === "recusa");
+check(
+  "sem e-mail é recusado",
+  (await hook("", "facebook")) === "recusa" && (await hook(null, "facebook")) === "recusa",
+);
+for (const w of ["anon", "a"])
+  check(
+    `${w === "anon" ? "visitante" : "cliente"} não chama o gancho`,
+    noPermission(await call(w, `public.hook_only_registered_clients('{}'::jsonb)`)),
+  );
+check(
+  "visitante não pede vínculo",
+  noPermission(await call("anon", "public.claim_client_access()")),
+);
+check(
+  "conta sem cliente correspondente continua sem acesso",
+  (await call("stranger", "public.claim_client_access()")).rows?.[0]?.v === null &&
+    (await count("stranger", "clients")) === 0,
+);
+await db.exec(
+  `update public.clients set email='intruso@exemplo.invalid' where id='${CLIENT.b}'; update auth.users set email_confirmed_at=null where id='${ID.stranger}'`,
+);
+check(
+  "e-mail não confirmado não ganha acesso",
+  (await call("stranger", "public.claim_client_access()")).rows?.[0]?.v === null,
+);
+await db.exec(
+  `update auth.users set email_confirmed_at=now() where id='${ID.stranger}'; update public.clients set email='intruso@exemplo.invalid' where id='${CLIENT.a}'`,
+);
+check(
+  "e-mail repetido em dois clientes não liga a nenhum",
+  (await call("stranger", "public.claim_client_access()")).rows?.[0]?.v === null,
+);
+await db.exec(`update public.clients set email='dono@exemplo.invalid' where id='${CLIENT.a}'`);
+check(
+  "e-mail confirmado de um só cliente ganha acesso só a ele",
+  (await call("stranger", "public.claim_client_access()")).rows?.[0]?.v === "client" &&
+    (await as("stranger", "select id from public.clients")).rows?.map((r) => r.id).join() ===
+      CLIENT.b,
+);
+check(
+  "o dono continua dono",
+  (await call("owner", "public.claim_client_access()")).rows?.[0]?.v === "owner",
+);
+await db.exec(`delete from public.portal_users where id='${ID.stranger}'`);
 
 console.log("\n— Remoção de acesso e de cliente —");
 await db.exec(`delete from public.portal_users where id='${ID.a}'`);

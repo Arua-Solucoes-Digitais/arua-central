@@ -29,6 +29,17 @@ das lojas dos clientes. Site público e painéis: aplicação estática na Cloud
   texto enviado pelas pessoas. Comentário só vai ao site depois de aprovado.
 - Contas de clientes ainda são criadas no painel do Supabase; o painel da Aruá só liga a conta ao cliente.
 
+## Login com Google e Facebook
+O dono preenche o e-mail no cadastro do cliente; a pessoa entra com a rede que usa esse e-mail e a conta é ligada
+sozinha (`claim_client_access()`). Quem não está cadastrado é recusado antes de a conta nascer
+(`hook_only_registered_clients()`). O botão só aparece quando a rede está ligada no Supabase.
+1. Ordem obrigatória: migração → gancho ligado → `enable_signup` → redes.
+2. Google: console.cloud.google.com/auth/clients → cliente "Web application"; origem `https://aruasolucoes.com.br`;
+   retorno `https://nzdxepdkbbimshkkkzge.supabase.co/auth/v1/callback`.
+3. Facebook: developers.facebook.com → app com "Login do Facebook", permissão `email`, mesmo endereço de retorno.
+4. Cole o ID e a chave secreta em Authentication → Sign In / Providers. A chave secreta nunca vai para o Git.
+- Microsoft ficou de fora: pode entregar e-mail não verificado (exige a declaração `xms_edov`). Apple é paga.
+
 ## Primeiro dono (uma vez, depois de aplicar a migração)
 1. No painel do Supabase: *Authentication → Users → Add user*, com o seu e-mail e uma senha forte
    (10 caracteres ou mais) e "Auto Confirm User" marcado.
@@ -45,7 +56,7 @@ npx supabase db push --remote --dry-run
 npx supabase db push --remote
 npx supabase config diff && npx supabase config push   # fecha o cadastro público e exige senha de 10+
 ```
-O teste faz 103 verificações (visitante, conta sem vínculo, cliente, cliente inativo e dono). Para provar que
+O teste faz 117 verificações (visitante, conta sem vínculo, cliente, cliente inativo e dono). Para provar que
 ele pega erros, rode-o com uma cópia da migração quebrada de propósito (`node scripts/test-portal-schema.mjs
 caminho.sql`): trocar a regra de leitura de `clients` por `true`, deixar as funções abertas ao visitante ou
 tirar a checagem de dono de `post_message` precisam fazê-lo reprovar. As três foram conferidas em 26/12/2026.

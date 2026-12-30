@@ -5,8 +5,17 @@
   "$schema": "https://supabase.com/schemas/config/v1.json",
   "project_id": "arua-central",
   "auth": {
-    // Ninguém cria conta sozinho: as contas dos clientes são criadas pelo dono em Authentication → Users.
-    "enable_signup": false,
+    // O cadastro só fica aberto porque o gancho abaixo recusa quem o dono não cadastrou como cliente.
+    // Nunca desligue o gancho sem voltar enable_signup para false.
+    "enable_signup": true,
+    "hook": {
+      "before_user_created": {
+        "enabled": true,
+        "uri": "pg-functions://postgres/public/hook_only_registered_clients",
+      },
+    },
+    "site_url": "https://aruasolucoes.com.br",
+    "additional_redirect_urls": ["https://aruasolucoes.com.br/painel", "https://aruasolucoes.com.br/painel/"],
     "enable_anonymous_sign_ins": false,
     "minimum_password_length": 10,
   },
