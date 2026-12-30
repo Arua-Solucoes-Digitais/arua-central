@@ -11,7 +11,7 @@ das lojas dos clientes. Site público e painéis: aplicação estática na Cloud
 | 3    | Painel do cliente (`/painel`, conta de cliente): sites e chamados             | Feita e no ar desde 30/12/2026             |
 | 4    | Verificação dos sites a cada 5 minutos, com aviso de queda e de volta         | Feita e no ar desde 30/12/2026             |
 | 5    | Avisos ao dono por e-mail: chamado novo e resposta de cliente                 | Feita e no ar desde 30/12/2026             |
-| 6    | Formulários protegidos e pedido de acesso com convite                         | Pronta, ainda não publicada                |
+| 6    | Formulários protegidos e pedido de acesso com convite                         | Feita e no ar desde 30/12/2026             |
 
 ## O que o banco garante
 
@@ -73,7 +73,8 @@ e-mail nem pelo dono.
 
 Pedidos são apagados 60 dias depois de feitos, pela rotina do Worker. Se o Worker parar, a limpeza para junto.
 
-Para ligar (cada passo muda algo externo e precisa da aprovação do dono):
+Já ligado em 30/12/2026, com o fluxo inteiro testado no sistema real. Para refazer do zero (cada passo muda algo externo
+e precisa da aprovação do dono):
 
 1. Criar o widget do Turnstile para `aruasolucoes.com.br` e `www.aruasolucoes.com.br`.
 2. Gravar `TURNSTILE_SECRET` nos segredos das funções do Supabase, por arquivo temporário em memória, nunca em argumento nem em arquivo no disco.
@@ -81,7 +82,7 @@ Para ligar (cada passo muda algo externo e precisa da aprovação do dono):
 4. `npx supabase functions deploy public-forms` e `npm run deploy:notices` (o Worker precisa conhecer o aviso novo).
 5. `npx supabase db push --remote` e publicar o site logo em seguida. Entre os dois, o site antigo não consegue guardar
    contatos nem comentários; o WhatsApp segue normal.
-6. Conferir na função publicada que o IP recebido é o do visitante e não pode ser forjado pelo cabeçalho.
+6. Conferir que o IP recebido é o do visitante. Em 30/12/2026: é, e os cabeçalhos forjados foram ignorados ou recusados.
 
 ## Verificação dos sites
 
