@@ -12,11 +12,11 @@ import {
   COMMENTS_ENABLED,
   commentProblem,
   fetchApprovedComments,
-  submitComment,
   type ApprovedComment,
 } from "@/lib/comments-store";
 import type { PublicTestimonial } from "@/lib/schemas";
 import { Section, TestimonialList } from "./Sections";
+import { useProtectedForm } from "./use-protected-form";
 
 type Card = PublicTestimonial & { example?: boolean };
 
@@ -99,6 +99,7 @@ const MESSAGES = {
   comment: `Escreva entre ${COMMENT_LIMITS.minComment} e ${COMMENT_LIMITS.maxComment} caracteres.`,
   consent: "Marque a autorização para enviar.",
   limit: "Recebemos comentários demais agora. Tente de novo mais tarde.",
+  captcha: "Não foi possível confirmar que não é um robô. Recarregue a página e tente de novo.",
   error: "Não foi possível enviar agora. Tente de novo em instantes.",
 } as const;
 
@@ -112,6 +113,7 @@ function CommentForm() {
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
   // Um ref, e não o estado: dois cliques seguidos chegam antes de o estado atualizar.
   const busy = useRef(false);
+  const { box, submit } = useProtectedForm("comment", consent);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -122,11 +124,20 @@ function CommentForm() {
     setError(null);
     busy.current = true;
     setState("sending");
-    const result = await submitComment({ name, company, comment, website });
-    if (result === "ok") return setState("done");
+    const result = await submit({
+      name: name.trim(),
+      company: company.trim(),
+      comment: comment.trim(),
+      consent: true,
+      website,
+    });
+    if (result.ok) return setState("done");
     busy.current = false;
     setState("idle");
-    setError(result === "limit" ? "limit" : result === "invalid" ? "comment" : "error");
+    const { code } = result;
+    setError(
+      code === "limit" || code === "captcha" ? code : code === "invalid" ? "comment" : "error",
+    );
   }
 
   if (state === "done") {
@@ -207,6 +218,7 @@ function CommentForm() {
           .
         </Label>
       </div>
+      <div ref={box} />
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {MESSAGES[error]}

@@ -67,11 +67,11 @@ await db.exec(`
 
 // "owner" entra com o segundo fator confirmado (aal2); "owner1" é a mesma conta só com a senha.
 async function as(who, sql) {
-  const role = who === "anon" ? "anon" : "authenticated";
+  const role = ["anon", "service_role"].includes(who) ? who : "authenticated";
   await db.exec("reset role");
   await db.exec(`set role ${role}`);
-  const id = who === "anon" ? "" : ID[who === "owner1" ? "owner" : who];
-  const aal = who === "anon" ? "" : who === "owner" ? "aal2" : "aal1";
+  const id = role !== "authenticated" ? "" : ID[who === "owner1" ? "owner" : who];
+  const aal = role !== "authenticated" ? "" : who === "owner" ? "aal2" : "aal1";
   await db.exec(
     `select set_config('request.jwt.claim.sub', '${id}', false), set_config('request.jwt.claim.aal', '${aal}', false)`,
   );
@@ -968,6 +968,218 @@ for (const t of ["site_state", "monitor_run"])
   check(`ninguém da API lê private.${t}`, denied(await as("owner", `select * from private.${t}`)));
 await db.exec("delete from private.owner_notices");
 
+console.log("\n— Formulários protegidos e pedido de acesso —");
+const S = "service_role";
+const CONTACT = `public.submit_contact('orcamento','Ana','38999990000','oi',true,'')`;
+const COMMENT = `public.submit_comment('Ana','Loja','Gostei muito do trabalho feito.',true,'')`;
+const ask = (email, name = "Rita", who = S, company = "Padaria da Rita") =>
+  call(who, `public.request_access('${name}','${company}','${email}','(38) 99999-0000',true)`);
+const HASH = (t) => `encode(sha256(convert_to('${t}','UTF8')),'hex')`;
+const NEW = "00000000-0000-0000-0000-0000000000e1";
+const OTHER = "00000000-0000-0000-0000-0000000000e2";
+for (const who of ["anon", "a", "owner"])
+  for (const [name, fn] of [
+    ["submit_contact", CONTACT],
+    ["submit_comment", COMMENT],
+    ["request_access", `public.request_access('x','x','x@x.invalid','38999990000',true)`],
+    ["form_allowed", `public.form_allowed('contact','${"a".repeat(64)}')`],
+    ["read_invite", `public.read_invite('x')`],
+    ["finish_invite", `public.finish_invite('x','${ID.a}')`],
+  ])
+    check(`${who} não chama ${name} direto`, noPermission(await call(who, fn)));
+check(
+  "a função dos formulários grava contato e comentário",
+  !(await call(S, CONTACT)).error && !(await call(S, COMMENT)).error,
+);
+const visitor = (c) => c.repeat(64);
+const allowed = async (form, v) =>
+  (await call(S, `public.form_allowed('${form}','${v}')`)).rows?.[0].v;
+const tries = [];
+for (let i = 0; i < 4; i++) tries.push(await allowed("access", visitor("a")));
+check("3 pedidos por hora por visitante, o 4º é barrado", tries.join() === "true,true,true,false");
+check(
+  "o limite de um visitante não atinge outro, nem outro formulário",
+  (await allowed("access", visitor("b"))) && (await allowed("contact", visitor("a"))),
+);
+await db.exec("update private.form_hits set at = now() - interval '61 minutes'");
+check("uma hora depois, libera", await allowed("access", visitor("a")));
+check(
+  "formulário desconhecido e código que não é hash são recusados (um IP nunca é gravado)",
+  code(await call(S, `public.form_allowed('x','${visitor("a")}')`)) === "22023" &&
+    code(await call(S, `public.form_allowed('access','200.1.2.3')`)) === "23514",
+);
+
+check("pedido entra", !(await ask("Rita@Padaria.invalid", "Rita\n Souza")).error);
+const reqs = async (who = "owner") =>
+  (await as(who, "select * from public.access_requests order by created_at")).rows ?? [];
+let rq = (await reqs())[0];
+check(
+  "e-mail em minúsculas, telefone só com números, nome numa linha só",
+  rq?.email === "rita@padaria.invalid" && rq.phone === "38999990000" && rq.name === "Rita Souza",
+);
+check(
+  "e-mail repetido responde igual e não duplica",
+  !(await ask("rita@padaria.invalid")).error && (await reqs()).length === 1,
+);
+check(
+  "e-mail de quem já tem conta também responde igual (não revela nada)",
+  !(await ask("ana@exemplo.invalid")).error,
+);
+await db.exec("delete from public.access_requests where email='ana@exemplo.invalid'");
+for (const [label, sql] of [
+  ["sem autorização", `public.request_access('a','b','c@d.ef','38999990000',false)`],
+  ["autorização nula", `public.request_access('a','b','c@d.ef','38999990000',null)`],
+  ["sem nome", `public.request_access(' ','b','c@d.ef','38999990000',true)`],
+  ["e-mail inválido", `public.request_access('a','b','c d@d.ef','38999990000',true)`],
+  ["telefone curto", `public.request_access('a','b','c@d.ef','123',true)`],
+  ["nome enorme", `public.request_access(repeat('a',121),'b','c@d.ef','38999990000',true)`],
+])
+  check(`recusa pedido: ${label}`, code(await call(S, sql)) === "22023");
+const notice = (await claim()).rows?.find((n) => n.kind === "pedido");
+check(
+  "o dono é avisado com empresa e nome, sem e-mail nem telefone",
+  notice?.client === "Padaria da Rita" &&
+    notice.subject === "Rita Souza" &&
+    !JSON.stringify(notice).includes("@"),
+);
+await db.exec("delete from private.owner_notices");
+
+for (const who of ["anon", "a", "owner1", "stranger"]) {
+  check(`${who} não lê os pedidos`, blocked(await as(who, "select * from public.access_requests")));
+  check(`${who} não aprova`, denied(await call(who, `public.approve_access_request('${rq.id}')`)));
+  check(`${who} não recusa`, denied(await call(who, `public.reject_access_request('${rq.id}')`)));
+}
+check(
+  "nem o dono altera um pedido direto",
+  noPermission(await as("owner", `update public.access_requests set email='x@x.xx'`)),
+);
+check(
+  "nem o dono lê os convites",
+  denied(await as("owner", "select * from private.access_invites")),
+);
+const approve = async (id, clientId) =>
+  await call("owner", `public.approve_access_request('${id}'${clientId ? `,'${clientId}'` : ""})`);
+const read = async (t) => (await as(S, `select * from public.read_invite(${HASH(t)})`)).rows ?? [];
+const finish = async (t, id) =>
+  (await call(S, `public.finish_invite(${HASH(t)},'${id}')`)).rows?.[0].v;
+const tk1 = (await approve(rq.id)).rows?.[0].v;
+rq = (await reqs())[0];
+check(
+  "aprovar cria o cliente e devolve o código",
+  /^[0-9a-f]{64}$/.test(tk1 ?? "") &&
+    rq.status === "aprovado" &&
+    (
+      await db.query(
+        `select * from public.clients where id='${rq.client_id}' and name='Padaria da Rita' and email='rita@padaria.invalid'`,
+      )
+    ).rows.length === 1,
+);
+check(
+  "o banco guarda só o hash do código",
+  (
+    await db.query(
+      `select 1 from private.access_invites where token_hash='${tk1}' or token_hash <> ${HASH(tk1)}`,
+    )
+  ).rows.length === 0,
+);
+const tk2 = (await approve(rq.id)).rows?.[0].v;
+check(
+  "gerar outro convite invalida o anterior e não duplica o cliente",
+  (await read(tk1)).length === 0 &&
+    (await read(tk2))[0]?.email === "rita@padaria.invalid" &&
+    (await reqs())[0].client_id === rq.client_id,
+);
+check("código errado não mostra nada", (await read("errado")).length === 0);
+await db.exec(`insert into auth.users (id,email) values ('${OTHER}','outra@pessoa.invalid')`);
+check("conta com outro e-mail não usa o convite", (await finish(tk2, OTHER)) === false);
+await db.exec(`update public.clients set status='inativo' where id='${rq.client_id}'`);
+check("cliente encerrado: convite não abre", (await read(tk2)).length === 0);
+await db.exec(`update public.clients set status='ativo' where id='${rq.client_id}'`);
+await db.exec("update private.access_invites set expires_at = now() - interval '1 second'");
+await db.exec(`insert into auth.users (id,email) values ('${NEW}','Rita@padaria.invalid')`);
+check(
+  "convite vencido não abre nem conclui",
+  (await read(tk2)).length === 0 && (await finish(tk2, NEW)) === false,
+);
+await db.exec(`delete from auth.users where id='${NEW}'`);
+await ask("rita@padaria.invalid");
+check(
+  "pedir de novo com convite vencido volta para a fila, com aviso",
+  (await reqs())[0].status === "pendente" && (await kinds()) === "pedido",
+);
+const tk3 = (await approve(rq.id)).rows?.[0].v;
+await db.exec(`insert into auth.users (id,email) values ('${NEW}','rita@padaria.invalid')`);
+check("e-mail que já tem conta não recebe convite", code(await approve(rq.id)) === "23505");
+check(
+  "convite válido liga a conta ao cliente certo",
+  (await finish(tk3, NEW)) === true &&
+    (await db.query(`select role, client_id from public.portal_users where id='${NEW}'`)).rows[0]
+      ?.client_id === rq.client_id,
+);
+ID.rita = NEW;
+check(
+  "a pessoa nova vê só o próprio cadastro",
+  (await as("rita", "select name from public.clients")).rows?.map((r) => r.name).join() ===
+    "Padaria da Rita",
+);
+check(
+  "convite usado não funciona de novo",
+  (await finish(tk3, NEW)) === false &&
+    (await read(tk3)).length === 0 &&
+    (await reqs())[0].status === "concluido",
+);
+check(
+  "pedido concluído não é aprovado nem recusado",
+  code(await approve(rq.id)) === "P0002" &&
+    code(await call("owner", `public.reject_access_request('${rq.id}')`)) === "P0002",
+);
+await ask("beto2@exemplo.invalid", "Beto");
+const rq2 = (await reqs()).find((r) => r.email === "beto2@exemplo.invalid");
+const before = await count("owner", "clients");
+check(
+  "não liga a cliente inativo ou inexistente",
+  code(await approve(rq2.id, CLIENT.off)) === "P0002" &&
+    code(await approve(rq2.id, ID.a)) === "P0002",
+);
+const tk4 = (await approve(rq2.id, CLIENT.b)).rows?.[0].v;
+check(
+  "aprovar para um cliente existente não cria outro",
+  (await count("owner", "clients")) === before &&
+    (await read(tk4))[0]?.email === "beto2@exemplo.invalid",
+);
+await call("owner", `public.reject_access_request('${rq2.id}')`);
+check(
+  "recusar cancela e apaga o convite já enviado",
+  (await read(tk4)).length === 0 &&
+    (await db.query("select 1 from private.access_invites")).rows.length === 0,
+);
+await db.exec(
+  `update public.access_requests set created_at = now() - interval '61 days' where id='${rq2.id}'; update private.form_hits set at = now() - interval '25 hours'`,
+);
+await claim();
+check(
+  "a limpeza apaga pedidos de 60 dias e códigos de visitante de 1 dia",
+  !(await reqs()).some((r) => r.id === rq2.id) &&
+    (await db.query("select 1 from private.form_hits")).rows.length === 0,
+);
+const burst = [];
+for (let i = 0; i < 21; i++) burst.push(code(await ask(`p${i}@exemplo.invalid`)));
+check(
+  "teto geral de 20 pedidos por hora",
+  burst.filter((c) => c === "ok").length === 19 && burst.at(-1) === "54000",
+  burst.join(),
+);
+check(
+  "o dono apaga um pedido",
+  !!(await as("owner", `delete from public.access_requests where id='${rq.id}' returning id`)).rows
+    ?.length,
+);
+check(
+  "ninguém mais apaga",
+  blocked(await as("a", "delete from public.access_requests returning id")),
+);
+await db.exec("delete from public.access_requests; delete from private.owner_notices");
+
 console.log("\n— Catálogo do banco —");
 const cat = async (q) => (await db.query(q)).rows.map((r) => r.x).join(", ");
 check(
@@ -987,7 +1199,7 @@ check(
   (await cat(
     `select proname x from pg_proc p where pronamespace='public'::regnamespace and has_function_privilege('anon',p.oid,'execute') order by 1`,
   )) ===
-    "claim_owner_notices, claim_site_checks, confirm_owner_notices, list_approved_comments, monitor_running, record_site_checks, submit_comment, submit_contact",
+    "claim_owner_notices, claim_site_checks, confirm_owner_notices, list_approved_comments, monitor_running, record_site_checks",
 );
 check(
   "visitante não tem privilégio em tabela",

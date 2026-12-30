@@ -44,6 +44,22 @@ export function useLoad<T>(load: () => Promise<T>, key: string) {
   return { data, error, loading, reload };
 }
 
+/** Roda uma ação, mostra o resultado e recarrega a lista. */
+export function useAction(reload: () => void) {
+  const [state, setState] = useState({ error: "", done: "" });
+  const act = (action: () => Promise<void>, done: string) => {
+    setState({ error: "", done: "" });
+    action().then(
+      () => {
+        setState({ error: "", done });
+        reload();
+      },
+      (e: unknown) => setState({ error: messageOf(e), done: "" }),
+    );
+  };
+  return { state, act };
+}
+
 /** No celular o detalhe abre abaixo da lista: leva a tela até ele. */
 export function useScrollIntoViewOnMobile<T extends HTMLElement>() {
   const ref = useRef<T>(null);

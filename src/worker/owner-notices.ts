@@ -18,6 +18,7 @@ const LABELS = {
   resposta: "Resposta do cliente",
   queda: "Site fora do ar",
   volta: "Site voltou ao ar",
+  pedido: "Pedido de acesso",
 } as const;
 const PANEL = "https://aruasolucoes.com.br/painel";
 

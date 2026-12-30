@@ -137,6 +137,26 @@ function PublicSiteSections() {
           </p>
         </>
       )}
+      {CONTACT_STORAGE_ENABLED && (
+        <>
+          <h2 className={heading}>Pedido de acesso</h2>
+          <p>
+            Para pedir acesso à Área do cliente, você informa nome, empresa, e-mail e telefone.
+            Usamos esses dados para conferir quem está pedindo, liberar ou recusar o acesso e enviar
+            o convite para o seu e-mail. A Aruá recebe um aviso por e-mail com o seu nome e o da
+            empresa. O pedido é apagado em até 60 dias; se for aprovado, os dados passam para o seu
+            cadastro de cliente. A senha que você cria vai direto para o serviço de login, por
+            conexão protegida: ninguém da Aruá a vê.
+          </p>
+          <h2 className={heading}>Proteção dos formulários</h2>
+          <p>
+            Quando você autoriza um envio, carregamos o Turnstile, da Cloudflare, que analisa dados
+            técnicos do navegador e o endereço IP para separar pessoas de robôs. Para limitar envios
+            repetidos, guardamos por cerca de um dia um código calculado a partir do seu IP. O IP em
+            si não é gravado por nós.
+          </p>
+        </>
+      )}
       <h2 className={heading}>Visitas</h2>
       <p>
         O site não usa cookies nem faz medição própria de visitas. A hospedagem (Cloudflare) trata

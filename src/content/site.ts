@@ -704,9 +704,11 @@ export const clientArea = {
   intro:
     "Um espaço só seu para falar com a Aruá e acompanhar os seus sites, no celular ou no computador.",
   signInTitle: "Já é cliente?",
-  signInText: "Entre com o acesso que a Aruá criou para você.",
+  signInText: "Entre com o seu acesso ou peça um para a Aruá aprovar.",
   signInCta: "Entrar",
   signInHref: "/painel",
+  requestCta: "Pedir acesso",
+  requestHref: "/cadastro",
   featuresTitle: "O que você encontra",
   features: [
     {
@@ -736,7 +738,7 @@ export const clientArea = {
   ],
   accessTitle: "Acesso pessoal e seguro",
   accessText:
-    "Cada cliente recebe o próprio acesso, criado pela Aruá. Não há cadastro aberto, e cada um vê só o que é seu.",
+    "Cada acesso é aprovado pela Aruá antes de existir. Não há cadastro aberto, e cada um vê só o que é seu.",
   previewTitle: "Quer ver o que vem depois?",
   previewText:
     "A área do gestor do Tlim dá uma ideia das próximas etapas: pedidos, clientes, aprovações e pesquisas, com um restaurante de exemplo.",

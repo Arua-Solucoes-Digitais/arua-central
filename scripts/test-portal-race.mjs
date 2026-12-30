@@ -113,6 +113,33 @@ try {
     two === 5,
     `${two} entraram`,
   );
+
+  const service = async (c, sql) => {
+    await c.query("begin");
+    try {
+      await c.query("set local role service_role");
+      const r = await c.query(sql);
+      await c.query("commit");
+      return r.rows[0].v === true;
+    } catch (e) {
+      await c.query("rollback");
+      throw e;
+    }
+  };
+  const visits = await accepted(
+    pool.map((c) => service(c, `select public.form_allowed('access','${"a".repeat(64)}') v`)),
+  );
+  check("30 pedidos juntos do mesmo visitante: só 3 passam", visits === 3, `${visits} passaram`);
+
+  await db.query(`
+    insert into auth.users (id, email) values ('${user(4)}','novo@exemplo.invalid');
+    insert into public.access_requests (id, name, company, email, phone, consent, status, client_id)
+      values ('${ticket(1)}','N','E','novo@exemplo.invalid','38999990000',true,'aprovado','${client}');
+    insert into private.access_invites (request_id, token_hash) values ('${ticket(1)}','h');`);
+  const used = await accepted(
+    pool.map((c) => service(c, `select public.finish_invite('h','${user(4)}') v`)),
+  );
+  check("o mesmo convite usado 30 vezes ao mesmo tempo: vale uma", used === 1, `${used} valeram`);
 } finally {
   await Promise.allSettled(clients.map((c) => c.end()));
   if (existsSync(join(data, "postmaster.pid")))

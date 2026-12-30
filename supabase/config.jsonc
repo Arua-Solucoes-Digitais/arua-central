@@ -4,6 +4,10 @@
 {
   "$schema": "https://supabase.com/schemas/config/v1.json",
   "project_id": "arua-central",
+  "functions": {
+    // Formulários públicos: quem envia não tem login. A função confere origem, Turnstile e limites.
+    "public-forms": { "verify_jwt": false },
+  },
   "auth": {
     // O cadastro só fica aberto porque o gancho abaixo recusa quem o dono não cadastrou como cliente.
     // Nunca desligue o gancho sem voltar enable_signup para false.

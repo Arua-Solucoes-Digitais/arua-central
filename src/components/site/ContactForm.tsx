@@ -6,11 +6,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { contact, plans } from "@/content/site";
 import { IS_PUBLIC_SITE } from "@/lib/demo-mode";
-import { CONTACT_STORAGE_ENABLED, contactProblem, saveContact } from "@/lib/contact-store";
+import { CONTACT_STORAGE_ENABLED, contactProblem } from "@/lib/contact-store";
 import { aruaWhatsapp } from "@/lib/arua-whatsapp";
 import { sendContactMessage } from "@/lib/api";
 import { contactSchema, contactTopicSchema, type ContactTopic } from "@/lib/schemas";
 import { selectClass } from "@/components/admin/fields";
+import { useProtectedForm } from "./use-protected-form";
 
 type Props = { defaultTopic?: ContactTopic; prefix?: string };
 
@@ -58,6 +59,7 @@ export function WhatsappContact({
   const [website, setWebsite] = useState("");
   const [problem, setProblem] = useState<"name" | "phone" | null>(null);
   const lastSaved = useRef("");
+  const { box, submit } = useProtectedForm("contact", canStore && consent);
   const id = (field: string) => `${prefix}${field}`;
 
   function send(event: MouseEvent) {
@@ -65,12 +67,19 @@ export function WhatsappContact({
     const found = contactProblem({ name, phone });
     setProblem(found);
     if (found) return event.preventDefault();
-    const record = { topic, name, phone, message, website };
+    const record = {
+      topic,
+      name: name.trim(),
+      phone: phone.trim(),
+      message: message.trim(),
+      consent: true,
+      website,
+    };
     const signature = JSON.stringify(record);
     if (signature === lastSaved.current) return;
     lastSaved.current = signature;
-    void saveContact(record).then((saved) => {
-      if (!saved) lastSaved.current = "";
+    void submit(record).then((result) => {
+      if (!result.ok) lastSaved.current = "";
     });
   }
 
@@ -150,6 +159,7 @@ export function WhatsappContact({
               . {contact.save.optional}
             </Label>
           </div>
+          <div ref={box} />
           {problem && (
             <p role="alert" className="text-sm text-destructive">
               {problem === "name" ? contact.save.nameError : contact.save.phoneError}

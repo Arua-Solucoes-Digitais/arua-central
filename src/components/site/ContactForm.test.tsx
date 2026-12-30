@@ -7,15 +7,31 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { contact } from "@/content/site";
 import { WhatsappContact, whatsappContactUrl } from "./ContactForm";
 
 // O formulário com servidor não é testado aqui; sem isto o teste carregaria o banco (node:sqlite).
 vi.mock("@/lib/api", () => ({ sendContactMessage: vi.fn() }));
 
+// Turnstile simulado: entrega uma prova nova a cada render ou reset.
+let deliver = (_: string) => {};
+const turnstile = {
+  render: vi.fn((_: HTMLElement, o: Record<string, unknown>) => {
+    deliver = o["callback"] as (t: string) => void;
+    deliver("prova-1");
+    return "w1";
+  }),
+  reset: vi.fn(() => deliver("prova-2")),
+  remove: vi.fn(),
+};
+
+beforeEach(() => {
+  window.turnstile = turnstile;
+});
 afterEach(() => {
   cleanup();
+  vi.clearAllMocks();
   vi.restoreAllMocks();
 });
 
@@ -72,6 +88,7 @@ describe("contato pelo WhatsApp", () => {
     type(contact.save.phoneLabel, "38 99999-0000");
     fireEvent.click(screen.getByRole("link", { name: "Enviar pelo WhatsApp" }));
     expect(fetchSpy).not.toHaveBeenCalled();
+    expect(turnstile.render).not.toHaveBeenCalled(); // nem carrega o antirrobô
   });
 
   it("autorizado: pede nome e telefone, grava uma vez e não trava o WhatsApp se falhar", async () => {
@@ -90,13 +107,16 @@ describe("contato pelo WhatsApp", () => {
     });
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, init] = fetchSpy.mock.calls[0]!;
-    expect(String(url)).toMatch(/\/rest\/v1\/rpc\/submit_contact$/);
+    expect(String(url)).toMatch(/\/functions\/v1\/public-forms$/);
     expect(JSON.parse(String(init!.body))).toMatchObject({
-      p_name: "Bia",
-      p_phone: "(38) 99999-0000",
-      p_consent: true,
-      p_website: "",
+      form: "contact",
+      captcha: "prova-1",
+      name: "Bia",
+      phone: "(38) 99999-0000",
+      consent: true,
+      website: "",
     });
+    expect(turnstile.reset).toHaveBeenCalledWith("w1"); // a prova vale uma vez
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });

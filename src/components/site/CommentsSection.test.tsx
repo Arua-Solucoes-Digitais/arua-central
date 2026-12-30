@@ -7,7 +7,7 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CommentsSection } from "./CommentsSection";
 
 // O comentário só vira rede quando o site tem o banco ligado: aqui o banco é simulado.
@@ -16,6 +16,18 @@ vi.mock("@/lib/comments-store", async (importOriginal) => ({
   COMMENTS_ENABLED: true,
 }));
 
+beforeEach(() => {
+  window.turnstile = {
+    render: (_, o) => {
+      const deliver = o["callback"] as (t: string) => void;
+      deliver("prova");
+      window.turnstile!.reset = () => deliver("prova");
+      return "w1";
+    },
+    reset: () => {},
+    remove: () => {},
+  };
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -122,17 +134,15 @@ describe("aba de comentários", () => {
     type(/Seu comentário/, "Este comentário tem tamanho suficiente.");
     send();
     expect(screen.getByRole("alert")).toHaveTextContent("Marque a autorização");
-    expect(fetchSpy.mock.calls.filter(([u]) => String(u).includes("submit_comment"))).toHaveLength(
-      0,
-    );
+    expect(fetchSpy.mock.calls.filter(([u]) => String(u).includes("public-forms"))).toHaveLength(0);
   });
 
   it("envia autorizado, uma vez só, e avisa que passa por aprovação", async () => {
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockImplementation((url) =>
-        String(url).includes("submit_comment")
-          ? Promise.resolve(new Response(null, { status: 204 }))
+        String(url).includes("public-forms")
+          ? Promise.resolve(new Response("{}", { status: 200 }))
           : json([]),
       );
     await open();
@@ -145,20 +155,22 @@ describe("aba de comentários", () => {
       fireEvent.click(send); // clique repetido
     });
     expect(await screen.findByRole("status")).toHaveTextContent("depois que a Aruá aprovar");
-    const calls = fetchSpy.mock.calls.filter(([u]) => String(u).includes("submit_comment"));
+    const calls = fetchSpy.mock.calls.filter(([u]) => String(u).includes("public-forms"));
     expect(calls).toHaveLength(1);
     expect(JSON.parse(String(calls[0]![1]!.body))).toMatchObject({
-      p_name: "Marina Souza",
-      p_company: "Loja da Marina",
-      p_consent: true,
-      p_website: "",
+      form: "comment",
+      captcha: "prova",
+      name: "Marina Souza",
+      company: "Loja da Marina",
+      consent: true,
+      website: "",
     });
   });
 
   it("mostra o aviso certo quando o limite de envios é atingido ou o envio falha", async () => {
-    let reply: () => Promise<Response> = () => json({ code: "54000" }, 500);
+    let reply: () => Promise<Response> = () => json({ code: "limit" }, 429);
     vi.spyOn(globalThis, "fetch").mockImplementation((url) =>
-      String(url).includes("submit_comment") ? reply() : json([]),
+      String(url).includes("public-forms") ? reply() : json([]),
     );
     await open();
     await showForm();

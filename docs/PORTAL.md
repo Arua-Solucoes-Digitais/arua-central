@@ -4,13 +4,14 @@ Visão: cada cliente entra com a própria conta, vê o estado do próprio site e
 o dono cadastra clientes e sites e atende os chamados. Banco: projeto Supabase da Aruá Central, **separado**
 das lojas dos clientes. Site público e painéis: aplicação estática na Cloudflare, falando com o Supabase.
 
-| Fase | Entrega                                                                       | Situação                                                                         |
-| ---- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| 1    | Banco, permissões e testes                                                    | Feita e aplicada no Supabase em 30/12/2026                                       |
-| 2    | Painel do dono (`/painel`): chamados, clientes, sites, comentários e contatos | Feita e no ar desde 30/12/2026                                                   |
-| 3    | Painel do cliente (`/painel`, conta de cliente): sites e chamados             | Feita e no ar desde 30/12/2026                                                   |
-| 4    | Verificação dos sites a cada 5 minutos, com aviso de queda e de volta         | Código pronto; falta aplicar a migração `*_site_monitor.sql` e publicar o Worker |
-| 5    | Avisos ao dono por e-mail: chamado novo e resposta de cliente                 | Feita e no ar desde 30/12/2026                                                   |
+| Fase | Entrega                                                                       | Situação                                   |
+| ---- | ----------------------------------------------------------------------------- | ------------------------------------------ |
+| 1    | Banco, permissões e testes                                                    | Feita e aplicada no Supabase em 30/12/2026 |
+| 2    | Painel do dono (`/painel`): chamados, clientes, sites, comentários e contatos | Feita e no ar desde 30/12/2026             |
+| 3    | Painel do cliente (`/painel`, conta de cliente): sites e chamados             | Feita e no ar desde 30/12/2026             |
+| 4    | Verificação dos sites a cada 5 minutos, com aviso de queda e de volta         | Feita e no ar desde 30/12/2026             |
+| 5    | Avisos ao dono por e-mail: chamado novo e resposta de cliente                 | Feita e no ar desde 30/12/2026             |
+| 6    | Formulários protegidos e pedido de acesso com convite                         | Pronta, ainda não publicada                |
 
 ## O que o banco garante
 
@@ -30,7 +31,7 @@ das lojas dos clientes. Site público e painéis: aplicação estática na Cloud
   decidido pelo banco. A página não aparece em buscadores.
 - O dono lê comentários e contatos, muda só a situação e pode apagar (pedidos de exclusão). Ninguém altera o
   texto enviado pelas pessoas. Comentário só vai ao site depois de aprovado.
-- Contas com senha ainda são criadas no painel do Supabase; o painel da Aruá liga a conta ao cliente.
+- Contas de cliente nascem pelo convite (abaixo). Ligar uma conta já existente continua na aba Clientes.
 - **Retirar acesso** (aba Clientes) vale na hora e a pessoa não volta sozinha, nem pelo Google ou Facebook. Trocar o
   e-mail do cadastro não tira o acesso de quem já entrou.
 
@@ -45,10 +46,42 @@ das lojas dos clientes. Site público e painéis: aplicação estática na Cloud
 
 ### Dar acesso a um cliente
 
-1. Aba Clientes: cadastre o cliente e os sites.
-2. Com senha: crie a conta em _Authentication → Users_ ("Auto Confirm User" marcado) e ligue pelo e-mail em "Acesso do
-   cliente". Com Google ou Facebook: basta o e-mail no cadastro, quando as redes estiverem ligadas.
-3. Envie o endereço `https://aruasolucoes.com.br/painel`.
+1. A pessoa pede em `https://aruasolucoes.com.br/cadastro` (nome, empresa, e-mail e telefone). O dono recebe um aviso.
+2. Aba **Pedidos de acesso**: confirme por telefone que a pessoa é da empresa, escolha "cliente novo" ou um já
+   cadastrado e toque em "Aprovar e gerar convite".
+3. "Enviar por e-mail" abre o seu programa de e-mail com o texto pronto; "Copiar mensagem" serve para o webmail. Envie
+   **só para o e-mail mostrado**: receber ali é o que prova que o e-mail é da pessoa.
+4. A pessoa abre o convite, cria a senha e já entra em `/painel`. Cadastre os sites na aba Clientes.
+
+O convite vale 3 dias e uma vez. Gerar outro cancela o anterior. Recusar cancela o convite, mas o cliente criado na
+aprovação continua na aba Clientes. Se o convite vencer e a pessoa pedir de novo, o pedido volta para a fila.
+
+## Formulários públicos
+
+Contato, comentário, pedido de acesso e criação da senha passam pela função `public-forms`
+(`supabase/functions/public-forms`). O navegador não grava mais nada direto no banco. Ordem das travas:
+
+1. Só aceita chamadas vindas do site, até 12 KB, com o campo-armadilha vazio.
+2. Turnstile: a prova precisa ser válida, do formulário certo e do domínio certo. Com a Cloudflare fora do ar, recusa.
+3. Limite por visitante e hora: contato 5, comentário 3, pedido 3, conferir convite 20, criar senha 10. O contador usa
+   um código derivado do IP com chave secreta e a data, apagado depois de um dia. O IP não é gravado por nós.
+4. O banco valida os campos e mantém os limites gerais.
+
+O código do convite fica depois do `#`: não vai a servidores, registros de acesso nem ao site seguinte. O banco guarda
+só o hash. A senha vai do navegador para a função e dela para o login do Supabase, sempre por HTTPS, sem passar por
+e-mail nem pelo dono.
+
+Pedidos são apagados 60 dias depois de feitos, pela rotina do Worker. Se o Worker parar, a limpeza para junto.
+
+Para ligar (cada passo muda algo externo e precisa da aprovação do dono):
+
+1. Criar o widget do Turnstile para `aruasolucoes.com.br` e `www.aruasolucoes.com.br`.
+2. Gravar `TURNSTILE_SECRET` nos segredos das funções do Supabase, por arquivo temporário em memória, nunca em argumento nem em arquivo no disco.
+3. Pôr a chave pública do widget em `src/lib/public-forms.ts`.
+4. `npx supabase functions deploy public-forms` e `npm run deploy:notices` (o Worker precisa conhecer o aviso novo).
+5. `npx supabase db push --remote` e publicar o site logo em seguida. Entre os dois, o site antigo não consegue guardar
+   contatos nem comentários; o WhatsApp segue normal.
+6. Conferir na função publicada que o IP recebido é o do visitante e não pode ser forjado pelo cabeçalho.
 
 ## Verificação dos sites
 
@@ -134,7 +167,7 @@ npx supabase db push --remote
 npx supabase config diff && npx supabase config push   # fecha o cadastro público e exige senha de 10+
 ```
 
-O teste faz 207 verificações (visitante, conta sem vínculo, cliente, cliente inativo, acesso retirado e dono com e
+O teste faz 275 verificações (visitante, conta sem vínculo, cliente, cliente inativo, acesso retirado e dono com e
 sem segundo fator) e confere o catálogo: toda tabela com RLS, nenhuma função aberta ao visitante além das previstas
 (nas funções da fila de avisos, a chave do Worker decide). Os limites sob envios simultâneos são provados à parte, num PostgreSQL temporário de verdade
 (`npm run test:portal-race`; o PGlite atende uma conexão por vez e não reproduz corridas). Os dois rodam no CI.

@@ -1,6 +1,6 @@
 // Comentários de clientes no site público, guardados no Supabase (ver supabase/migrations).
-// O navegador só chama duas funções: submit_comment() grava como "pendente" e list_approved_comments()
-// devolve os que o responsável aprovou. Nada mais é acessível. A chave "publishable" é pública.
+// O navegador só chama list_approved_comments(), que devolve os que o responsável aprovou. O envio passa por
+// src/lib/public-forms.ts e entra como "pendente". A chave "publishable" é pública.
 import { CONTACT_STORAGE_ENABLED } from "./contact-store";
 
 const url = import.meta.env.VITE_SUPABASE_URL ?? "";
@@ -57,30 +57,5 @@ export async function fetchApprovedComments(): Promise<ApprovedComment[]> {
     });
   } catch {
     return [];
-  }
-}
-
-export type SubmitResult = "ok" | "limit" | "invalid" | "error";
-
-export async function submitComment(c: NewComment): Promise<SubmitResult> {
-  try {
-    const response = await fetch(`${url}/rest/v1/rpc/submit_comment`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        p_name: c.name.trim(),
-        p_company: c.company.trim(),
-        p_comment: c.comment.trim(),
-        p_consent: true,
-        p_website: c.website,
-      }),
-    });
-    if (response.ok) return "ok";
-    const body = (await response.json().catch(() => ({}))) as { code?: string };
-    if (body.code === "54000") return "limit";
-    if (body.code === "22023") return "invalid";
-    return "error";
-  } catch {
-    return "error";
   }
 }

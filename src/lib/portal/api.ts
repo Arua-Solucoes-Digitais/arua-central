@@ -553,6 +553,68 @@ export async function linkUser(email: string, clientId: string): Promise<void> {
   await run(portal().rpc("link_client_user", { p_email: email.trim(), p_client_id: clientId }));
 }
 
+// ---------------------------------------------------------------- pedidos de acesso
+export const REQUEST_STATUS = {
+  pendente: "Pendentes",
+  aprovado: "Aprovados",
+  recusado: "Recusados",
+  concluido: "Concluídos",
+} as const;
+export type RequestStatus = keyof typeof REQUEST_STATUS;
+export type AccessRequest = {
+  id: string;
+  name: string;
+  company: string;
+  email: string;
+  phone: string;
+  status: RequestStatus;
+  client_id: string | null;
+  created_at: string;
+};
+
+export async function listAccessRequests(
+  status: RequestStatus | "todos",
+): Promise<AccessRequest[]> {
+  let q = portal()
+    .from("access_requests")
+    .select("id,name,company,email,phone,status,client_id,created_at")
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (status !== "todos") q = q.eq("status", status);
+  return run<AccessRequest[]>(q);
+}
+
+/** Aprova e devolve o código do convite, que o banco não mostra de novo. Sem clientId, cria um cliente. */
+export async function approveAccess(id: string, clientId?: string): Promise<string> {
+  const { data, error } = await portal().rpc("approve_access_request", {
+    p_id: id,
+    p_client_id: clientId || null,
+  });
+  if (error?.code === "23505")
+    throw new Error("Esse e-mail já tem conta. Ligue a conta ao cliente na aba Clientes.");
+  if (error) throw new Error(friendly(error));
+  return data as string;
+}
+
+export async function rejectAccess(id: string): Promise<void> {
+  await run(portal().rpc("reject_access_request", { p_id: id }));
+}
+
+export async function deleteAccessRequest(id: string): Promise<void> {
+  await run(portal().from("access_requests").delete().eq("id", id));
+}
+
+/** O código vai depois do "#": o navegador não manda essa parte a nenhum servidor nem ao site seguinte. */
+export const inviteUrl = (token: string, origin: string) => `${origin}/cadastro/#convite=${token}`;
+
+export const inviteText = (name: string, link: string) =>
+  `Olá, ${name}!\n\nSeu pedido de acesso à Área do cliente da Aruá foi aprovado. Abra o endereço abaixo e crie a sua senha:\n\n${link}\n\nO endereço é pessoal, vale por 3 dias e funciona uma vez só. Não encaminhe este e-mail. A Aruá nunca pede a sua senha.\n\nAruá Soluções Digitais`;
+
+export function inviteMail(r: Pick<AccessRequest, "name" | "email">, link: string): string {
+  const subject = "Seu acesso à Área do cliente da Aruá";
+  return `mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(inviteText(r.name, link))}`;
+}
+
 // ---------------------------------------------------------------- moderação
 export async function listComments(status: CommentStatus | "todos"): Promise<Comment[]> {
   let q = portal()
