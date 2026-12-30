@@ -57,8 +57,8 @@ export const CONTACT_STATUS = {
 } as const;
 export type ContactStatus = keyof typeof CONTACT_STATUS;
 
-/** Segundo fator do dono: "enroll" = ainda não cadastrou o aplicativo; "verify" = falta o código desta sessão. */
-export type OwnerStep = "ok" | "enroll" | "verify";
+/** Entrada do dono: "password" = falta trocar a senha provisória; "enroll" = ainda não cadastrou o aplicativo; "verify" = falta o código desta sessão. */
+export type OwnerStep = "ok" | "password" | "enroll" | "verify";
 export type Session =
   | { status: "signedOut" }
   | { status: "signedIn"; email: string; role: "client" | null }
@@ -131,6 +131,7 @@ export type Contact = {
 
 // ---------------------------------------------------------------- validação (espelha o banco)
 export const LIMITS = {
+  passwordMin: 10, // igual a minimum_password_length em supabase/config.jsonc
   clientName: 120,
   contactName: 120,
   email: 160,
@@ -208,17 +209,41 @@ export async function readSession(): Promise<Session> {
   // Também liga a conta ao cliente cadastrado com o mesmo e-mail, no primeiro acesso.
   const role = await run<string | null>(sb.rpc("claim_client_access"));
   const email = user.email ?? "";
-  if (role === "owner") return { status: "signedIn", email, role, step: await ownerStep() };
+  if (role === "owner")
+    return { status: "signedIn", email, role, step: await ownerStep(user.user_metadata) };
   return { status: "signedIn", email, role: role === "client" ? role : null };
 }
 
 // ---------------------------------------------------------------- segundo fator (dono)
 // Quem exige é o banco (portal_role() só reconhece o dono com aal2); aqui decidimos qual tela mostrar.
-async function ownerStep(): Promise<OwnerStep> {
+async function ownerStep(metadata: Record<string, unknown>): Promise<OwnerStep> {
   const { data, error } = await portal().auth.mfa.getAuthenticatorAssuranceLevel();
   if (error) throw new Error(friendly(null));
   if (data.currentLevel === "aal2") return "ok";
-  return data.nextLevel === "aal2" ? "verify" : "enroll";
+  if (data.nextLevel === "aal2") return "verify";
+  // A marca só guarda que a troca foi feita, nunca a senha.
+  return metadata["password_changed"] === true ? "enroll" : "password";
+}
+
+export function passwordProblem(password: string, repeated: string): string | null {
+  if (password.length < LIMITS.passwordMin)
+    return `Use pelo menos ${LIMITS.passwordMin} caracteres.`;
+  // O Supabase guarda a senha com bcrypt, que só considera 72 bytes.
+  if (new TextEncoder().encode(password).length > 72) return "Use uma senha mais curta.";
+  if (password !== repeated) return "As duas senhas não são iguais.";
+  return null;
+}
+
+/** Troca a senha provisória e derruba as outras sessões. A senha vai só para o Supabase, por HTTPS. */
+export async function changePassword(password: string, repeated: string): Promise<void> {
+  const problem = passwordProblem(password, repeated);
+  if (problem) throw new Error(problem);
+  const { auth } = portal();
+  const { error } = await auth.updateUser({ password, data: { password_changed: true } });
+  if (error?.code === "same_password") throw new Error("Escolha uma senha diferente da atual.");
+  if (error?.code === "weak_password") throw new Error("Senha fraca. Escolha uma mais difícil.");
+  if (error) throw new Error("Não foi possível trocar a senha. Saia, entre de novo e repita.");
+  await auth.signOut({ scope: "others" });
 }
 
 export type Enrollment = { factorId: string; qrCode: string; secret: string };

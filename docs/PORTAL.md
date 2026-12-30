@@ -43,8 +43,11 @@ Ordem para ligar (migração `20261230210000_portal_hardening.sql`):
 
 1. Publicar o site com a tela de segundo fator.
 2. Aplicar a migração logo em seguida.
-3. O dono entra em `/painel`, cadastra o aplicativo e guarda a chave num lugar seguro.
+3. O dono entra em `/painel`, troca a senha provisória (obrigatório no primeiro acesso), cadastra o aplicativo e guarda a chave num lugar seguro.
 4. Só depois ligar Google e Facebook.
+
+Senhas: o Supabase guarda só o hash (bcrypt), nunca o texto. O site não grava nem registra senha; a única marca é
+`password_changed`, que diz que a troca foi feita. Trocar a senha encerra as outras sessões.
 
 Perdeu o celular: digite a chave guardada em outro aplicativo. Sem a chave, remova o fator pela conta do Supabase
 (_Authentication → Users_) e cadastre outro logo em seguida: enquanto não houver fator, quem tiver a senha pode
