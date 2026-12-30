@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AplicacoesRouteImport } from './routes/aplicacoes'
 import { Route as AreaDoClienteRouteImport } from './routes/area-do-cliente'
+import { Route as CadastroRouteImport } from './routes/cadastro'
 import { Route as PainelRouteImport } from './routes/painel'
 import { Route as PlanosRouteImport } from './routes/planos'
 import { Route as PortfolioRouteImport } from './routes/portfolio'
@@ -49,6 +50,11 @@ const AplicacoesRoute = AplicacoesRouteImport.update({
 const AreaDoClienteRoute = AreaDoClienteRouteImport.update({
   id: '/area-do-cliente',
   path: '/area-do-cliente',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CadastroRoute = CadastroRouteImport.update({
+  id: '/cadastro',
+  path: '/cadastro',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PainelRoute = PainelRouteImport.update({
@@ -143,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/aplicacoes': typeof AplicacoesRoute
   '/area-do-cliente': typeof AreaDoClienteRoute
+  '/cadastro': typeof CadastroRoute
   '/painel': typeof PainelRoute
   '/planos': typeof PlanosRoute
   '/portfolio': typeof PortfolioRoute
@@ -166,6 +173,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/aplicacoes': typeof AplicacoesRoute
   '/area-do-cliente': typeof AreaDoClienteRoute
+  '/cadastro': typeof CadastroRoute
   '/painel': typeof PainelRoute
   '/planos': typeof PlanosRoute
   '/portfolio': typeof PortfolioRoute
@@ -189,6 +197,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/aplicacoes': typeof AplicacoesRoute
   '/area-do-cliente': typeof AreaDoClienteRoute
+  '/cadastro': typeof CadastroRoute
   '/painel': typeof PainelRoute
   '/planos': typeof PlanosRoute
   '/portfolio': typeof PortfolioRoute
@@ -214,6 +223,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/aplicacoes'
     | '/area-do-cliente'
+    | '/cadastro'
     | '/painel'
     | '/planos'
     | '/portfolio'
@@ -237,6 +247,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/aplicacoes'
     | '/area-do-cliente'
+    | '/cadastro'
     | '/painel'
     | '/planos'
     | '/portfolio'
@@ -259,6 +270,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/aplicacoes'
     | '/area-do-cliente'
+    | '/cadastro'
     | '/painel'
     | '/planos'
     | '/portfolio'
@@ -283,6 +295,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AplicacoesRoute: typeof AplicacoesRoute
   AreaDoClienteRoute: typeof AreaDoClienteRoute
+  CadastroRoute: typeof CadastroRoute
   PainelRoute: typeof PainelRoute
   PlanosRoute: typeof PlanosRoute
   PortfolioRoute: typeof PortfolioRoute
@@ -327,6 +340,13 @@ declare module '@tanstack/react-router' {
       path: '/area-do-cliente'
       fullPath: '/area-do-cliente'
       preLoaderRoute: typeof AreaDoClienteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastro': {
+      id: '/cadastro'
+      path: '/cadastro'
+      fullPath: '/cadastro'
+      preLoaderRoute: typeof CadastroRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/painel': {
@@ -471,6 +491,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AplicacoesRoute: AplicacoesRoute,
   AreaDoClienteRoute: AreaDoClienteRoute,
+  CadastroRoute: CadastroRoute,
   PainelRoute: PainelRoute,
   PlanosRoute: PlanosRoute,
   PortfolioRoute: PortfolioRoute,

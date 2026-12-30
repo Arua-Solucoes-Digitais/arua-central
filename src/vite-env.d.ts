@@ -7,4 +7,6 @@ interface ImportMetaEnv {
   /** Contact storage for the public site (see .env.example). Both are public values. */
   readonly VITE_SUPABASE_URL?: string;
   readonly VITE_SUPABASE_PUBLISHABLE_KEY?: string;
+  /** Turnstile widget key (public). Without it the forms fall back to WhatsApp. */
+  readonly VITE_TURNSTILE_SITEKEY?: string;
 }

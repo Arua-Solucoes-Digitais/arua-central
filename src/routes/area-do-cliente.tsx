@@ -12,6 +12,7 @@ import { PORTAL_ENABLED } from "@/lib/portal/api";
 import { PageShell, Section } from "@/components/site/Sections";
 import { Reveal, RevealItem, RevealList } from "@/components/site/Motion";
 import { withBase } from "@/lib/paths";
+import { FORMS_ENABLED } from "@/lib/public-forms";
 
 const icons = {
   track: ClipboardCheck,
@@ -45,14 +46,25 @@ function ClientAreaPage() {
             </h2>
             <p className="text-muted-foreground">{c.signInText}</p>
           </div>
-          <a
-            href={withBase(c.signInHref)}
-            data-track="area-cliente-entrar"
-            className="tap inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-          >
-            {c.signInCta}
-            <ArrowRight aria-hidden="true" className="h-4 w-4" />
-          </a>
+          <div className="flex flex-wrap gap-3">
+            <a
+              href={withBase(c.signInHref)}
+              data-track="area-cliente-entrar"
+              className="tap inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+            >
+              {c.signInCta}
+              <ArrowRight aria-hidden="true" className="h-4 w-4" />
+            </a>
+            {FORMS_ENABLED && (
+              <a
+                href={withBase(c.requestHref)}
+                data-track="area-cliente-pedir-acesso"
+                className="tap inline-flex items-center rounded-full px-6 py-3 font-semibold text-primary ring-1 ring-border transition-colors hover:bg-secondary"
+              >
+                {c.requestCta}
+              </a>
+            )}
+          </div>
         </section>
       )}
       <Section id="recursos" title={c.featuresTitle}>

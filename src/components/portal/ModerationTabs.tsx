@@ -16,22 +16,7 @@ import {
 } from "@/lib/portal/api";
 import { buildWhatsappUrl } from "@/lib/whatsapp";
 import { Empty, Feedback, StatusFilter } from "./ui";
-import { messageOf, useLoad, when } from "./use-load";
-
-function useAction(reload: () => void) {
-  const [state, setState] = useState({ error: "", done: "" });
-  const act = (action: () => Promise<void>, done: string) => {
-    setState({ error: "", done: "" });
-    action().then(
-      () => {
-        setState({ error: "", done });
-        reload();
-      },
-      (e: unknown) => setState({ error: messageOf(e), done: "" }),
-    );
-  };
-  return { state, act };
-}
+import { useAction, useLoad, when } from "./use-load";
 
 export function CommentsTab() {
   const [status, setStatus] = useState<CommentStatus | "todos">("pendente");

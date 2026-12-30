@@ -17,10 +17,13 @@ import {
   type SocialProvider,
 } from "@/lib/portal/api";
 import { aruaWhatsapp, whatsappLinkProps } from "@/lib/arua-whatsapp";
+import { FORMS_ENABLED } from "@/lib/public-forms";
+import { withBase } from "@/lib/paths";
 import { ClientsTab } from "./ClientsTab";
 import { FirstPassword } from "./FirstPassword";
 import { SecondFactor } from "./SecondFactor";
 import { CommentsTab, ContactsTab } from "./ModerationTabs";
+import { RequestsTab } from "./RequestsTab";
 import { TicketsTab } from "./TicketsTab";
 import { ClientPanel } from "./ClientPanel";
 import { PanelFrame } from "./ui";
@@ -104,6 +107,9 @@ export function OwnerPanelPage() {
           <TabsTrigger value="chamados" className="min-h-10 px-4">
             Chamados
           </TabsTrigger>
+          <TabsTrigger value="pedidos" className="min-h-10 px-4">
+            Pedidos de acesso
+          </TabsTrigger>
           <TabsTrigger value="clientes" className="min-h-10 px-4">
             Clientes
           </TabsTrigger>
@@ -116,6 +122,9 @@ export function OwnerPanelPage() {
         </TabsList>
         <TabsContent value="chamados">
           <TicketsTab />
+        </TabsContent>
+        <TabsContent value="pedidos">
+          <RequestsTab />
         </TabsContent>
         <TabsContent value="clientes">
           <ClientsTab />
@@ -216,8 +225,12 @@ function Login({ onDone, notice }: { onDone: () => void; notice: string }) {
       <p className="text-sm text-muted-foreground">
         O acesso é liberado pela Aruá.{" "}
         <a
-          href={aruaWhatsapp("Olá! Quero acesso à Área do cliente da Aruá.")}
-          {...whatsappLinkProps}
+          {...(FORMS_ENABLED
+            ? { href: withBase("/cadastro") }
+            : {
+                href: aruaWhatsapp("Olá! Quero acesso à Área do cliente da Aruá."),
+                ...whatsappLinkProps,
+              })}
           className="font-medium text-primary underline underline-offset-4"
         >
           Pedir acesso
